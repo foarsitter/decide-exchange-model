@@ -47,8 +47,13 @@ packaging = [
   "pyinstaller==6.22.3",
 ]
 
+[tool.hatch.build.targets.sdist]
+# twine in pypa/gh-action-pypi-publish does not accept Metadata-Version 2.5 yet
+core-metadata-version = "2.4"
+
 [tool.hatch.build.targets.wheel]
 packages = [ "decide" ]
+core-metadata-version = "2.4"
 
 # Ship the example input files inside the package, see `decide.input_folder`.
 [tool.hatch.build.targets.wheel.force-include]
