@@ -15,7 +15,6 @@ from decide import log_filename
 from decide.data.reader import InputDataFile
 from decide.qt import utils
 from decide.qt.mainwindow.helpers import esc
-from decide.qt.mainwindow.helpers import normalize
 from decide.qt.mainwindow.settings import ProgramSettings
 from decide.qt.mainwindow.settings import SettingsFormWidget
 from decide.qt.mainwindow.widgets import ActorIssueWidget
@@ -300,30 +299,34 @@ class DecideMainWindow(QtWidgets.QMainWindow):
         self.process.readyReadStandardError.connect(self.handle_stderr)
         self.process.stateChanged.connect(self.handle_state)
         self.start_time = time.time()
+        args = [
+            str(x)
+            for x in [
+                f"{decide_base_path}/cli.py",
+                "--input-file",
+                self.settings.input_filename,
+                "--repetitions",
+                self.settings.repetitions,
+                "--iterations",
+                self.settings.iterations,
+                "--start",
+                self.settings.start,
+                "--step",
+                self.settings.step,
+                "--stop",
+                self.settings.stop,
+                "--output-dir",
+                self.settings.output_directory,
+                "--name",
+                self.settings.run_name,
+                "--issues",
+                ";".join(self.settings.selected_issues),
+            ]
+        ]
+
         self.process.start(
             "python",
-            [
-                str(x)
-                for x in [
-                    f"{decide_base_path}/cli.py",
-                    "--input-file",
-                    self.settings.input_filename,
-                    "--repetitions",
-                    self.settings.repetitions,
-                    "--iterations",
-                    self.settings.iterations,
-                    "--start",
-                    self.settings.start,
-                    "--step",
-                    self.settings.step,
-                    "--stop",
-                    self.settings.stop,
-                    "--output-dir",
-                    self.settings.output_directory,
-                    "--name",
-                    self.settings.run_name,
-                ]
-            ],
+            args,
         )
 
     def update_progress(self, progress: int) -> None:
