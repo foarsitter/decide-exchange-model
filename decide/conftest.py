@@ -1,11 +1,16 @@
 import os
 
-import pytest
+# Run Qt and matplotlib headless so the test-suite never opens (or focuses) a window.
+# Must be set before a QApplication is created / pyplot is imported.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("MPLBACKEND", "Agg")
 
-from decide import input_folder
-from decide.data.modelfactory import ModelFactory
-from decide.data.reader import InputDataFile
-from decide.model.equalgain import EqualGainModel
+import pytest  # noqa: E402
+
+from decide import input_folder  # noqa: E402
+from decide.data.modelfactory import ModelFactory  # noqa: E402
+from decide.data.reader import InputDataFile  # noqa: E402
+from decide.model.equalgain import EqualGainModel  # noqa: E402
 
 
 @pytest.fixture
