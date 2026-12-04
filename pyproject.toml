@@ -15,16 +15,16 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
 ]
 dependencies = [
-  "blinker==1.9.0",
+  "blinker==1.9",
   "matplotlib==3.10.7",
   "numpy==2.3.5",
   "pandas==2.3.3",
   "peewee==3.18.3",
-  "pyqt6==6.10.0",
+  "pydantic==2.14.4",
+  "pyqt6==6.10",
   "requests",
   "structlog==25.5",
   "typer==0.20",
-  "typesystem==0.2.5",
 ]
 
 scripts.decide-cli = "decide.cli:main"
@@ -33,11 +33,11 @@ packages = [ { include = "decide" } ]
 
 [dependency-groups]
 dev = [
-  "coverage==7.12.0",
-  "pre-commit-uv==4.2.0",
+  "coverage==7.12",
+  "pre-commit-uv==4.2",
   "pyrefly==0.43.1",
   "pytest==9.0.1",
-  "pytest-qt==4.5.0",
+  "pytest-qt==4.5",
   "pytest-xvfb==3.1.1",
   "ruff==0.14.7",
   "toml==0.10.2",

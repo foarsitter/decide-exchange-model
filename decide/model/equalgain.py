@@ -4,8 +4,6 @@ import random
 from decimal import Decimal
 from operator import attrgetter
 
-from typesystem.fields import Decimal
-
 from decide.model import base
 from decide.model import calculations
 

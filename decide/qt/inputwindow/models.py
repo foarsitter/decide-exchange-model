@@ -3,7 +3,6 @@ from decimal import Decimal
 from typing import NoReturn
 
 from PyQt6.QtWidgets import QLabel
-from typesystem.base import ValidationResult
 
 from decide.data import types
 from decide.qt.inputwindow import signals
@@ -16,30 +15,34 @@ class BaseInputModel:
     def __init__(self) -> None:
         self.elements = {}
         self.uuid = uuid.uuid4()
-        self.validation_result = ValidationResult()
+        self.errors: dict[str, str] = {}
         self.widgets = {}
         self.stylesheets = {}
 
     def is_valid(self) -> bool:
         self.reset_state()
-        self.validation_result = self.type.validate_or_error(self.as_dict())
 
-        if self.validation_result.error:
+        try:
+            self.type.from_dict(self.as_dict())
+        except types.ValidationError as e:
+            self.errors = e.messages
             self.handle_error()
             return False
+
+        self.errors = {}
         return True
 
     def as_dict(self) -> NoReturn:
         raise NotImplementedError
 
     def handle_error(self) -> None:
-        for key in self.validation_result.error:
+        for key in self.errors:
             if key in self.widgets:
                 if key not in self.stylesheets:
                     self.stylesheets[key] = self.widgets[key].styleSheet()
 
                 self.widgets[key].setStyleSheet("border: 1px solid red")
-                self.widgets[key].setToolTip(self.validation_result.error[key])
+                self.widgets[key].setToolTip(self.errors[key])
 
     def reset_state(self) -> None:
         for key, value in self.stylesheets.items():

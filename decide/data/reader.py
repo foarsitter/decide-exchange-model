@@ -1,18 +1,18 @@
 import csv
 from _csv import Reader
+from collections.abc import Iterable
 from copy import copy
 from pathlib import Path
 from typing import Optional
 
-import typesystem
-from typesystem.schemas import Schema
-
 from .types import ActorIssue
 from .types import Comment
+from .types import CSVColumn
 from .types import IssueDescription
 from .types import IssuePosition
 from .types import PartialActor
 from .types import PartialIssue
+from .types import ValidationError
 
 types = {
     PartialActor.starts_with: PartialActor,
@@ -30,7 +30,7 @@ class InputDataFile:
         self.rows = {}
         self.data = {}
 
-    def add_typed_object(self, obj: Schema) -> None:
+    def add_typed_object(self, obj: CSVColumn) -> None:
         klass = obj.__class__
 
         if klass in self.data:
@@ -66,7 +66,7 @@ class InputDataFile:
 
         return data
 
-    def parse_rows(self, items: Schema) -> None:
+    def parse_rows(self, items: Iterable[list]) -> None:
         for index, row in enumerate(items):
             # keep the original data
             self.rows[index] = row
@@ -74,7 +74,7 @@ class InputDataFile:
             try:
                 type_obj = csv_row_to_type(row)
                 self.add_typed_object(type_obj)
-            except typesystem.ValidationError as e:
+            except ValidationError as e:
                 self.errors[index] = e  # collect the error for displaying purpose
 
     @property
@@ -115,7 +115,22 @@ class InputDataFile:
         self.set_default_issue_positions()
 
     def set_default_issue_positions(self) -> None:
+        """Set the bounds of the issues which have no known lower and upper position.
+
+        The lowest and highest actor position are used as bounds, so the model normalizes the
+        positions of these issues between 0 and 100.
+        """
+        positions = {}
+
+        for actor_issue in self.data.get(ActorIssue, {}).values():
+            positions.setdefault(actor_issue.issue, []).append(actor_issue.position)
+
         for issue in self.issues.values():
+            if issue.lower is None and issue.upper is None and issue.name in positions:
+                issue.lower = min(positions[issue.name])
+                issue.upper = max(positions[issue.name])
+
+            # no positions at all, fall back to the default scale
             if issue.lower is None:
                 issue.lower = 0
 
@@ -136,7 +151,7 @@ class InputDataFile:
             row_index_correction + 1,
         ):
             if actor_issue.actor not in self.actors:
-                self.errors[index] = typesystem.ValidationError(
+                self.errors[index] = ValidationError(
                     key="actor",
                     text=f"{actor_issue.actor} not found in document",
                 )
@@ -146,19 +161,19 @@ class InputDataFile:
 
                 try:
                     actor_issue.validate_position(issue)
-                except typesystem.ValidationError as e:
+                except ValidationError as e:
                     if index in self.errors:
                         self.errors[index] = e
                     else:
                         self.errors[index] = e
             else:
-                self.errors[index] = typesystem.ValidationError(
+                self.errors[index] = ValidationError(
                     key="issue",
                     text=f"{actor_issue.issue} not found document",
                 )
 
 
-def csv_row_to_type(row: list[str]) -> Schema:
+def csv_row_to_type(row: list[str]) -> CSVColumn:
     """Translate a list of values to the corresponding object."""
     key = row[0]  # the first element contains the #id field
     row = row[1:]  # the rest the row
@@ -169,11 +184,11 @@ def csv_row_to_type(row: list[str]) -> Schema:
 
     row_type = types[key]
 
-    field_names = row_type.fields.keys()
+    field_names = row_type.csv_fields()
 
-    row = squash(len(row_type.fields), row)
+    row = squash(len(field_names), row)
 
-    return row_type.validate(dict(zip(field_names, row)))
+    return row_type.from_dict(dict(zip(field_names, row)))
 
 
 def squash(fields: int, data: list[str], delimiter=" ") -> list[str]:
