@@ -8,6 +8,7 @@ from decide.data.database import ModelRun
 from decide.data.database import connection
 from decide.log import logger
 from decide.model import calculations
+from decide.model.base import TOLERANCE
 from decide.model.base import AbstractExchange
 from decide.model.base import AbstractExchangeActor
 from decide.model.observers.observer import Observable
@@ -45,26 +46,26 @@ class SQLiteObserver(Observer):
         manager.create_tables()
 
         with db.connection.atomic():
-            data_set, created = db.DataSet.get_or_create(
+            data_set, _created = db.DataSet.get_or_create(
                 name=self.model_ref.data_set_name,
             )
 
             self.data_set = data_set
 
-            for actor in self.model_ref.actors.values():  # type: Actor
-                actor, created = db.Actor.get_or_create(
-                    name=actor.name,
-                    key=actor.actor_id,
+            for model_actor in self.model_ref.actors.values():  # type: Actor
+                actor, _created = db.Actor.get_or_create(
+                    name=model_actor.name,
+                    key=model_actor.actor_id,
                     data_set=self.data_set,
                 )
                 self.actors[actor] = actor
 
-            for issue in self.model_ref.issues.values():  # type: Issue
-                issue, created = db.Issue.get_or_create(
-                    name=issue.name,
-                    key=issue.issue_id,
-                    lower=issue.lower,
-                    upper=issue.upper,
+            for model_issue in self.model_ref.issues.values():  # type: Issue
+                issue, _created = db.Issue.get_or_create(
+                    name=model_issue.name,
+                    key=model_issue.issue_id,
+                    lower=model_issue.lower,
+                    upper=model_issue.upper,
                     data_set=self.data_set,
                 )
                 self.issues[issue] = issue
@@ -113,10 +114,10 @@ class SQLiteObserver(Observer):
                 db_exchange.i = self._create_exchange_actor(exchange.i)
                 db_exchange.j = self._create_exchange_actor(exchange.j)
 
-                if db_exchange.i.eu < 1e-10:
+                if db_exchange.i.eu < TOLERANCE:
                     pass
 
-                if db_exchange.j.eu < 1e-10:
+                if db_exchange.j.eu < TOLERANCE:
                     pass
 
                 db_exchange.iteration = iteration
@@ -149,37 +150,32 @@ class SQLiteObserver(Observer):
             logger.info("Cannot calculate summary results, there is only 1 model run")
             return
 
-        try:
-            results.externalities.write_summary_result(
-                db.connection,
-                self.model_run_ids,
-                self.output_directory,
-            )
-            results.descriptives.write_summary_result(
-                db.connection,
-                self.model_run_ids,
-                self.output_directory,
-            )
-            results.issuecomparison.write_summary_result(
-                db.connection,
-                self.model_run_ids,
-                self.output_directory,
-            )
-            results.nashbargainingsolution.write_summary_result(
-                db.connection,
-                self.model_run_ids,
-                self.output_directory,
-            )
-            results.nashbargainingsolution.write_summary_result(
-                db.connection,
-                self.model_run_ids,
-                self.output_directory,
-                "after",
-            )
-        except Exception as e:
-            raise e
-            logger.exception(e)
-            logger.error("After model error")
+        results.externalities.write_summary_result(
+            db.connection,
+            self.model_run_ids,
+            self.output_directory,
+        )
+        results.descriptives.write_summary_result(
+            db.connection,
+            self.model_run_ids,
+            self.output_directory,
+        )
+        results.issuecomparison.write_summary_result(
+            db.connection,
+            self.model_run_ids,
+            self.output_directory,
+        )
+        results.nashbargainingsolution.write_summary_result(
+            db.connection,
+            self.model_run_ids,
+            self.output_directory,
+        )
+        results.nashbargainingsolution.write_summary_result(
+            db.connection,
+            self.model_run_ids,
+            self.output_directory,
+            "after",
+        )
 
     def _write_externalities(
         self,

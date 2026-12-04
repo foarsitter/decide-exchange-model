@@ -169,7 +169,8 @@ def main(  # noqa: PLR0913
         ),
     ] = 10,
     p: Annotated[
-        list[str] | None, typer.Option("--p", "-p", help="Randomized Equal Gain")
+        list[str] | None,
+        typer.Option("--p", "-p", help="Randomized Equal Gain"),
     ] = None,
     start: Annotated[str, typer.Option("--start")] = "0.0",
     step: Annotated[str, typer.Option("--step")] = "0.00",

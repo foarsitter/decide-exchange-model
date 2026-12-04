@@ -1,6 +1,6 @@
 import logging
-import os
 import sys
+from pathlib import Path
 
 import requests
 from PyQt6 import QtGui
@@ -77,7 +77,7 @@ class InputWindow(QMainWindow):
         self.setWindowTitle("Decide Exchange Model")
         self.show()
 
-    def closeEvent(self, a0: QtGui.QCloseEvent) -> None:
+    def closeEvent(self, a0: QtGui.QCloseEvent) -> None:  # noqa: ARG002, N802
         if self.input_filename:
             self.main_window.load_input_data(self.input_filename)
 
@@ -123,7 +123,7 @@ class InputWindow(QMainWindow):
 
     def load_input_file(self, file_path: str) -> None:
         if file_path.startswith("http"):
-            response = requests.get(file_path)
+            response = requests.get(file_path)  # noqa: S113
 
             file_path = file_path.split("/")[-1]
 
@@ -235,7 +235,7 @@ class InputWindow(QMainWindow):
         self.input_filename = input_filename
 
     def save(self, filename: str) -> None:
-        with open(filename, "w") as file:
+        with Path(filename).open("w") as file:
             powers = {}
 
             for actor in self.actor_widget.actor_issues.values():
@@ -275,24 +275,20 @@ class InputWindow(QMainWindow):
                 )
 
             for actor_issues in self.actor_issue_widget.actor_issues.values():
-                for actor_issue in actor_issues.values():
-                    actor_issue = actor_issue  # type: ActorIssueInputModel
-
-                    file.write(
-                        "\t".join(
-                            [
-                                esc("#D"),
-                                esc(actor_issue.actor.name),
-                                esc(actor_issue.issue.name),
-                                normalize(actor_issue.position),
-                                normalize(actor_issue.salience),
-                                normalize(powers[actor_issue.actor.name]),
-                                "\n",
-                            ],
-                        ),
+                file.writelines(
+                    "\t".join(
+                        [
+                            esc("#D"),
+                            esc(actor_issue.actor.name),
+                            esc(actor_issue.issue.name),
+                            normalize(actor_issue.position),
+                            normalize(actor_issue.salience),
+                            normalize(powers[actor_issue.actor.name]),
+                            "\n",
+                        ],
                     )
-
-        # open_file_natively(filename)
+                    for actor_issue in actor_issues.values()  # type: ActorIssueInputModel
+                )
 
 
 input_window = None
@@ -306,7 +302,7 @@ def actor_issue_box_actor_created(sender: ActorInputModel) -> None:
 
 
 @signals.actor_deleted.connect
-def actor_issue_box_delete_actor(sender: ActorInputModel, **kwargs) -> None:
+def actor_issue_box_delete_actor(sender: ActorInputModel, **_kwargs) -> None:
     input_window.actor_issue_widget.delete_actor(sender)
     input_window.salience_widget.delete_choice(sender.id)
 
@@ -317,7 +313,7 @@ def actor_issue_box_update_actor(sender: ActorInputModel, key: str, value) -> No
         input_window.salience_widget.update_choice(sender.id, sender.name)
     elif key == "power":
         for actor_issue in input_window.actor_issue_widget.actor_issues[sender.id].values():
-            actor_issue.set_power(value, True)
+            actor_issue.set_power(value, silence=True)
 
     input_window.position_widget.redraw()
     input_window.salience_widget.redraw()
@@ -331,13 +327,13 @@ def actor_issue_box_issue_created(sender: IssueInputModel) -> None:
 
 
 @signals.issue_deleted.connect
-def actor_issue_box_delete_issue(sender: IssueInputModel, **kwargs) -> None:
+def actor_issue_box_delete_issue(sender: IssueInputModel, **_kwargs) -> None:
     input_window.actor_issue_widget.delete_issue(sender)
     input_window.position_widget.delete_choice(sender.id)
 
 
 @signals.issue_changed.connect
-def actor_issue_box_update_issue(sender: IssueInputModel, key: str, value) -> None:
+def actor_issue_box_update_issue(sender: IssueInputModel, key: str, value) -> None:  # noqa: ARG001
     if key == "name":
         input_window.position_widget.update_choice(sender.id, sender.name)
 
@@ -346,7 +342,7 @@ def actor_issue_box_update_issue(sender: IssueInputModel, key: str, value) -> No
 
 
 def register_app(ex: ActorInputModel | IssueInputModel | None) -> None:
-    global input_window
+    global input_window  # noqa: PLW0603
     input_window = ex
 
 
@@ -357,8 +353,6 @@ if __name__ == "__main__":
         level=logging.DEBUG,
         format=" %(asctime)s - %(levelname)s - %(message)s",
     )
-
-    #    sys.excepthook = exception_hook
 
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(True)

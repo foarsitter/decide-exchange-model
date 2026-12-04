@@ -170,8 +170,6 @@ class ProgramSettings(QtCore.QObject):
 
         self.recently_opened.insert(0, value)
 
-
-
     def _save_xml(self) -> None:
         file_path = self.settings_file_path()
 
@@ -179,11 +177,13 @@ class ProgramSettings(QtCore.QObject):
 
         for key, value in self.__dict__.items():
             if not key.startswith("_") and hasattr(self, key):
+                text = value
+
                 if isinstance(value, list):
-                    value = self.settings_list_separator.join([str(v) for v in value])
+                    text = self.settings_list_separator.join([str(v) for v in value])
 
                 child = ET.Element(key)
-                child.text = str(value)
+                child.text = str(text)
                 element.append(child)
 
         ET.ElementTree(element).write(file_path)
@@ -198,7 +198,7 @@ class ProgramSettings(QtCore.QObject):
         if not file_path.exists():
             return
 
-        for elm in ET.parse(file_path).getroot():
+        for elm in ET.parse(file_path).getroot():  # noqa: S314
             if hasattr(self, elm.tag):
                 attr = getattr(self, elm.tag)
 

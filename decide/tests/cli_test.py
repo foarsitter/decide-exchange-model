@@ -1,9 +1,9 @@
 import pytest
 
+from decide.cli import float_range
+
 
 def test_float_range() -> None:
-    from decide.cli import float_range
-
     xrange = list(float_range(0, 0.20, 0.05))
 
     assert sum([0.0, 0.05, 0.10, 0.15, 0.20]) == sum(xrange)

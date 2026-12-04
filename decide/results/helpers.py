@@ -2,7 +2,7 @@ from collections.abc import Iterable
 
 
 def get_all_actors(connection, model_run_ids=None, data_set_id=None):
-    assert not (model_run_ids and data_set_id), "Provide only one of both arguments"
+    assert not (model_run_ids and data_set_id), "Provide only one of both arguments"  # noqa: S101
 
     if model_run_ids:
         sql = get_all_actors_by_model_run_ids_sql(model_run_ids)
@@ -15,7 +15,7 @@ def get_all_actors(connection, model_run_ids=None, data_set_id=None):
 
 
 def get_all_actors_by_model_run_ids_sql(model_run_ids) -> str:
-    assert isinstance(model_run_ids, Iterable), "model_run_ids should be an list of integers"
+    assert isinstance(model_run_ids, Iterable), "model_run_ids should be an list of integers"  # noqa: S101
 
     model_run_id_param = list_to_sql_param(model_run_ids)
 
@@ -25,16 +25,16 @@ def get_all_actors_by_model_run_ids_sql(model_run_ids) -> str:
              INNER JOIN modelrun m on d.id = m.data_set_id
     WHERE m.id in ({model_run_id_param})
     GROUP BY a.name, a.id
-    ORDER BY a.name"""
+    ORDER BY a.name"""  # noqa: S608
 
 
 def get_all_actors_by_data_set_id_sql(data_set_id) -> str:
-    assert isinstance(data_set_id, int), "data_set_id should be an integer "
+    assert isinstance(data_set_id, int), "data_set_id should be an integer "  # noqa: S101
 
     return f"""SELECT a.name, a.id
     FROM actor a
     WHERE a.data_set_id = {data_set_id!s}
-    GROUP BY a.name, a.id"""
+    GROUP BY a.name, a.id"""  # noqa: S608
 
 
 def list_to_sql_param(list_object) -> str:

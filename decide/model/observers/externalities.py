@@ -1,7 +1,7 @@
 import collections
 import csv
-import os
 from collections import defaultdict
+from pathlib import Path
 
 from decide.model import base
 from decide.model import calculations
@@ -10,11 +10,11 @@ from decide.model.observers import observer
 
 
 class Externalities(observer.Observer):
-    """There are three stages of externalities: by exchange, by issue combination and by actor. This class writes at the
-    end of each loop the externalities to the filesystem.
+    """There are three stages of externalities: by exchange, by issue combination and by actor.
+    This class writes at the end of each loop the externalities to the filesystem.
     """
 
-    def __init__(self, observable: observer.Observable, summary_only: bool = False) -> None:
+    def __init__(self, observable: observer.Observable, *, summary_only: bool = False) -> None:
         super().__init__(observable)
         self.actor_totals = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
         self.summary_only = summary_only
@@ -28,17 +28,26 @@ class Externalities(observer.Observer):
         self.database_objects = []
 
     def _add_exchange_set(
-        self, externalities, realized: AbstractExchange, model, inner: list[str], issue_set_key
+        self,
+        externalities,
+        realized: AbstractExchange,
+        model,  # noqa: ARG002
+        inner: list[str],
+        issue_set_key,
     ):
-        """Checks if an externality is own, inner or outer and positive or negative. This method also updates the actor
-        externalities but returns the exchange as an set.
+        """Checks if an externality is own, inner or outer and positive or negative. This method
+        also updates the actor externalities but returns the exchange as an set.
         """
         exchange_set = defaultdict(int)
 
-        for actor, value in externalities.items():
+        for actor, externality in externalities.items():
+            value = externality
+
             if actor in (realized.i.actor, realized.j.actor):  # own, always positive
                 key = "own"
-                value = realized.gain  # TODO hotfix, should not be needed.
+                value = (
+                    realized.gain
+                )  # TODO hotfix, should not be needed.  # noqa: FIX002, TD002, TD003, TD004
             else:
                 is_inner = self.model_ref.is_inner_group_member(
                     actor,
@@ -47,10 +56,7 @@ class Externalities(observer.Observer):
                 )
 
                 if value > 0:  # positive
-                    if is_inner:  # inner
-                        key = "ip"
-                    else:  # outer
-                        key = "op"
+                    key = "ip" if is_inner else "op"  # inner or outer
                 elif is_inner:  # inner
                     key = "in"
                 else:  # outer
@@ -62,7 +68,10 @@ class Externalities(observer.Observer):
         return exchange_set
 
     def _add_or_update_issue_set(
-        self, issue_set_key, realized: AbstractExchange, exchange_set
+        self,
+        issue_set_key,
+        realized: AbstractExchange,
+        exchange_set,
     ) -> None:
         """Create a new entry or adds the value to the existing connection
         :param issue_set_key:
@@ -95,14 +104,16 @@ class Externalities(observer.Observer):
 
     def _create_directories(self, repetition: int) -> None:
         """Helper for creating the output directory."""
-        (self.output_directory / "externalities" / str(repetition)).mkdir(parents=True, exist_ok=True)
-
+        (self.output_directory / "externalities" / str(repetition)).mkdir(
+            parents=True,
+            exist_ok=True,
+        )
 
     def _ordered_actors(self):
         """Helper for outputting the actors in a consisting order."""
         return collections.OrderedDict(sorted(self.actors.items())).items()
 
-    def _sum(self, ordered_actors, iteration: int, repetition: int) -> None:
+    def _sum(self, ordered_actors, iteration: int, repetition: int) -> None:  # noqa: ARG002
         """Sum the dictionary keys."""
         for key, value in ordered_actors:
             actor = self.actor_totals[key][iteration]
@@ -155,7 +166,7 @@ class Externalities(observer.Observer):
         :return:
         """
 
-    def before_loop(self, iteration: int, repetition: int) -> None:
+    def before_loop(self, iteration: int, repetition: int) -> None:  # noqa: ARG002
         self._setup()
         self._create_directories(repetition)
 
@@ -172,10 +183,9 @@ class Externalities(observer.Observer):
         if self.summary_only:
             return
 
-        with open(
+        with Path(
             f"{self.output_directory}/externalities/{repetition}/externalities.{iteration + 1}.csv",
-            "w",
-        ) as csv_file:
+        ).open("w") as csv_file:
             writer = csv.writer(csv_file, delimiter=";", lineterminator="\n")
 
             # headings
@@ -216,7 +226,7 @@ class Externalities(observer.Observer):
                 ],
             )
 
-            for key, value in self.connections.items():
+            for value in self.connections.values():
                 writer.writerow(
                     [
                         value["first"],
@@ -247,16 +257,10 @@ class Externalities(observer.Observer):
 
             for realizations in self.exchanges:
                 writer.writerow(realizations)
-                #
-                # if insert_db:
-                #     from decide.data import database as db
-                #
-                #     with db.connection.atomic():
-                #         db.Externality.create()
 
     def after_repetitions(self) -> None:
         """Write the summary's."""
-        (self.output_directory /"externalities" / "summary").mkdir(parents=True, exist_ok=True)
+        (self.output_directory / "externalities" / "summary").mkdir(parents=True, exist_ok=True)
 
         file = defaultdict(list)
 
@@ -285,10 +289,9 @@ class Externalities(observer.Observer):
                 file[iteration].append(row)
 
         for key, value in file.items():
-            with open(
+            with Path(
                 f"{self.output_directory}/externalities/summary/{key}.csv",
-                "w",
-            ) as csv_file:
+            ).open("w") as csv_file:
                 writer = csv.writer(csv_file, delimiter=";", lineterminator="\n")
 
                 # headings

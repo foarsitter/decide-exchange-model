@@ -1,7 +1,10 @@
+import pytest
+
 from decide.qt.inputwindow.gui import InputWindow
 
 
-def test_load_copenhagen(qtbot) -> None:
+@pytest.mark.usefixtures("qtbot")
+def test_load_copenhagen() -> None:
     """Load settings from ProgramSettings."""
     x = InputWindow()
 

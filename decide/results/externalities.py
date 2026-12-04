@@ -1,11 +1,7 @@
-import logging
 import os
 from pathlib import Path
-from zipfile import Path
 
 import pandas as pd
-from click.types import Path
-from matplotlib.path import Path
 from pandas.errors import DataError
 from peewee import DatabaseProxy
 
@@ -21,7 +17,9 @@ pd.set_option("display.max_columns", 500)
 
 
 def write_summary_result(
-    conn: DatabaseProxy, model_run_ids: list[int], output_directory: Path
+    conn: DatabaseProxy,
+    model_run_ids: list[int],
+    output_directory: Path,
 ) -> None:
     sql = f"""SELECT SUM(e.own)            as own,
            SUM(e.inner_positive) as inner_positive,
@@ -36,11 +34,11 @@ def write_summary_result(
              JOIN repetition r on i.repetition_id = r.id
              JOIN modelrun m on r.model_run_id = m.id
     WHERE m.id IN({list_to_sql_param(model_run_ids)})
-    GROUP BY e.actor_id, m.id"""
+    GROUP BY e.actor_id, m.id"""  # noqa: S608
 
     df = pd.read_sql_query(
         sql,
-        con=conn._state.conn,
+        con=conn._state.conn,  # noqa: SLF001
         index_col=["p"],
     )
 
@@ -57,60 +55,42 @@ def write_summary_result(
         )
     except DataError as ex:
         logger.exception(ex)
-        raise ex
-    try:
-        handle_data_frame(
-            df=pd.pivot_table(
-                df,
-                index=["p"],
-                columns=["actor"],
-                values=["inner_negative"],
-            ),
-            file_name=str(output_directory / "externalities_inner_negative.{}"),
-            title="Inner negative externalities",
-        )
-    except DataError as ex:
-        raise ex
-        logger.exception(ex)
-    try:
-        handle_data_frame(
-            df=pd.pivot_table(
-                df,
-                index=["p"],
-                columns=["actor"],
-                values=["outer_positive"],
-            ),
-            file_name=str(output_directory / "externalities_outer_positive.{}"),
-            title="Outer positive externalities",
-        )
-
-    except DataError as ex:
-        raise ex
-        logger.exception(ex)
-    try:
-        handle_data_frame(
-            df=pd.pivot_table(
-                df,
-                index=["p"],
-                columns=["actor"],
-                values=["outer_negative"],
-            ),
-            file_name=str(output_directory / "externalities_outer_negative.{}"),
-            title="Outer negative externalities",
-        )
-
-    except DataError as ex:
-        raise ex
-        logger.exception(ex)
-    try:
-        handle_data_frame(
-            df=pd.pivot_table(df, index=["p"], columns=["actor"], values=["own"]),
-            file_name=str(output_directory / "externalities_own.{}"),
-            title="Own utility sun",
-        )
-    except DataError as ex:
-        raise ex
-        logger.exception(ex)
+        raise
+    handle_data_frame(
+        df=pd.pivot_table(
+            df,
+            index=["p"],
+            columns=["actor"],
+            values=["inner_negative"],
+        ),
+        file_name=str(output_directory / "externalities_inner_negative.{}"),
+        title="Inner negative externalities",
+    )
+    handle_data_frame(
+        df=pd.pivot_table(
+            df,
+            index=["p"],
+            columns=["actor"],
+            values=["outer_positive"],
+        ),
+        file_name=str(output_directory / "externalities_outer_positive.{}"),
+        title="Outer positive externalities",
+    )
+    handle_data_frame(
+        df=pd.pivot_table(
+            df,
+            index=["p"],
+            columns=["actor"],
+            values=["outer_negative"],
+        ),
+        file_name=str(output_directory / "externalities_outer_negative.{}"),
+        title="Outer negative externalities",
+    )
+    handle_data_frame(
+        df=pd.pivot_table(df, index=["p"], columns=["actor"], values=["own"]),
+        file_name=str(output_directory / "externalities_own.{}"),
+        title="Own utility sun",
+    )
 
 
 if __name__ == "__main__":

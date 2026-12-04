@@ -36,13 +36,11 @@ class ModelFactory:
         actors: dict[str, types.PartialActor],
         issues: dict[str, types.PartialIssue],
     ):
-        actor_issues = []
-
-        for actor_issue in self.data_file.actor_issues.values():
-            if actor_issue.actor in actors and actor_issue.issue in issues:
-                actor_issues.append(actor_issue)
-
-        return actor_issues
+        return [
+            actor_issue
+            for actor_issue in self.data_file.actor_issues.values()
+            if actor_issue.actor in actors and actor_issue.issue in issues
+        ]
 
     def create(self, *args, model_klass=AbstractModel, **kwargs):
         model = model_klass(*args, **kwargs)

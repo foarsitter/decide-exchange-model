@@ -7,10 +7,15 @@ from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QMenu
 
 from decide.data import types
-from decide.data.database import ActorIssue
-from decide.data.types import ActorIssue
 from decide.model.base import ActorIssue
 from decide.qt import utils
+
+# maximum number of characters of a link which are shown to the user
+LINK_TEXT_LENGTH = 50
+
+
+class TriggeredError(Exception):
+    """Raised on purpose from the menu, to test the error reporting."""
 
 
 class InputFilGrid:
@@ -45,13 +50,7 @@ class DynamicFormLayout(QtWidgets.QGridLayout):
         self.clear()
 
     def get_selected(self):
-        selected = []
-
-        for checkbox in self.checkboxes:  # type: QtWidgets.QCheckBox
-            if checkbox.isChecked():
-                selected.append(checkbox.objectName())
-
-        return selected
+        return [checkbox.objectName() for checkbox in self.checkboxes if checkbox.isChecked()]
 
 
 class IssueWidget(DynamicFormLayout):
@@ -123,7 +122,8 @@ class ActorIssueWidget(DynamicFormLayout):
         super().__init__(*args, **kwargs)
 
     def set_actor_issues(
-        self, actor_issues: type[list[ActorIssue]] = list[types.ActorIssue]
+        self,
+        actor_issues: type[list[ActorIssue]] = list[types.ActorIssue],
     ) -> None:
         self.set_values(actor_issues)
 
@@ -223,7 +223,7 @@ class SummaryWidget(DynamicFormLayout):
 
     def add_text_row(self, label: str, value: str, callback=None) -> None:
         if callback:
-            value_x = "..." + value[-50:] if len(value) > 50 else value
+            value_x = "..." + value[-LINK_TEXT_LENGTH:] if len(value) > LINK_TEXT_LENGTH else value
 
             value_label = QtWidgets.QLabel(f'<a href="{value}">{value_x}</a>')
             value_label.linkActivated.connect(callback)
@@ -237,7 +237,7 @@ class SummaryWidget(DynamicFormLayout):
 
 
 class MenuBar(QtWidgets.QMenuBar):
-    def __init__(self, main_window, *args, **kwargs) -> None:
+    def __init__(self, main_window, *args, **kwargs) -> None:  # noqa: PLR0915
         """:type main_window: decide.qt.mainwindow.gui.DecideMainWindow"""
         super().__init__(*args, **kwargs)
 
@@ -325,7 +325,7 @@ class MenuBar(QtWidgets.QMenuBar):
 
     def trigger_error(self) -> NoReturn:
         msg = "Error triggered"
-        raise Exception(msg)
+        raise TriggeredError(msg)
 
     def load(self) -> None:
         """Copy the values from the ProgramSettings object."""

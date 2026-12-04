@@ -24,6 +24,10 @@ types = {
 }
 
 
+class UnknownRowTypeError(Exception):
+    """The first column of a row does not match any of the known row types."""
+
+
 class InputDataFile:
     def __init__(self) -> None:
         self.errors = {}
@@ -40,7 +44,9 @@ class InputDataFile:
 
     @classmethod
     def open(cls, filename: Path) -> "InputDataFile":
-        """Transforms a file with comma separated values to a dictionary where the key is the row number."""
+        """Transforms a file with comma separated values to a dictionary where the key is the row
+        number.
+        """
         data = cls()
 
         with filename.open() as csv_file:
@@ -139,7 +145,8 @@ class InputDataFile:
 
     def validate_actor_issue_positions(self) -> None:
         """Validate the positions of the actor issues against the lower & upper issue bounds."""
-        # find the starting position of the actor issues, so we can show the error at the correct position
+        # find the starting position of the actor issues, so we can show the error at the correct
+        # position
         row_index_correction = 0
 
         for type_class in types.values():
@@ -180,7 +187,7 @@ def csv_row_to_type(row: list[str]) -> CSVColumn:
 
     if key not in types:
         msg = f"Add key {key} to Reader.types (row row: {row}"
-        raise Exception(msg)
+        raise UnknownRowTypeError(msg)
 
     row_type = types[key]
 
@@ -188,7 +195,7 @@ def csv_row_to_type(row: list[str]) -> CSVColumn:
 
     row = squash(len(field_names), row)
 
-    return row_type.from_dict(dict(zip(field_names, row)))
+    return row_type.from_dict(dict(zip(field_names, row, strict=False)))
 
 
 def squash(fields: int, data: list[str], delimiter=" ") -> list[str]:

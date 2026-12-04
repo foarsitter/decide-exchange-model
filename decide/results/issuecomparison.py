@@ -1,10 +1,7 @@
 import os
 from pathlib import Path
-from zipfile import Path
 
 import pandas as pd
-from click.types import Path
-from matplotlib.path import Path
 from peewee import DatabaseProxy
 
 from decide import data_folder
@@ -17,7 +14,9 @@ pd.set_option("display.max_columns", 500)
 
 
 def write_summary_result(
-    conn: DatabaseProxy, model_run_ids: list[int], output_directory: Path
+    conn: DatabaseProxy,
+    model_run_ids: list[int],
+    output_directory: Path,
 ) -> None:
     df = pd.read_sql(
         f"""
@@ -36,8 +35,8 @@ def write_summary_result(
             LEFT JOIN modelrun m ON r.model_run_id = m.id
           WHERE  ai.type = 'before' AND m.id IN({list_to_sql_param(model_run_ids)})
          GROUP BY m.id, i2.pointer, a.id, i.id;
-    """,
-        conn._state.conn,
+    """,  # noqa: S608
+        conn._state.conn,  # noqa: SLF001
         index_col=["issue", "actor", "p"],
         columns=["position"],
     )
@@ -67,8 +66,8 @@ def write_summary_result(
             LEFT JOIN modelrun m ON r.model_run_id = m.id
           WHERE  ai.type = 'after' AND m.id IN({list_to_sql_param(model_run_ids)})
          GROUP BY m.id, i2.pointer, a.id, i.id;
-    """,
-        conn._state.conn,
+    """,  # noqa: S608
+        conn._state.conn,  # noqa: SLF001
         index_col=["issue", "actor", "p"],
         columns=["position"],
     )

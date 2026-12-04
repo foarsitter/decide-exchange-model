@@ -1,9 +1,12 @@
+import pytest
+
 from decide.qt.mainwindow.gui import DecideMainWindow
 from decide.qt.mainwindow.settings import ProgramSettings
 from decide.qt.mainwindow.settings import SettingsFormWidget
 
 
-def test_load_settings(qtbot) -> None:
+@pytest.mark.usefixtures("qtbot")
+def test_load_settings() -> None:
     """Load settings from ProgramSettings."""
     program_settings = ProgramSettings()
 
@@ -21,7 +24,8 @@ def test_load_settings(qtbot) -> None:
     assert widget.salience_weight.value() == salience_weight
 
 
-def test_model_variations(qtbot) -> None:
+@pytest.mark.usefixtures("qtbot")
+def test_model_variations() -> None:
     program_settings = ProgramSettings()
 
     program_settings.start = 0.0

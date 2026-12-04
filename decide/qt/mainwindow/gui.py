@@ -14,6 +14,8 @@ from decide import decide_base_path
 from decide import log_filename
 from decide.data.reader import InputDataFile
 from decide.qt import utils
+from decide.qt.mainwindow.errordialog import ErrorDialog
+from decide.qt.mainwindow.errorgrid import ErrorGrid
 from decide.qt.mainwindow.helpers import esc
 from decide.qt.mainwindow.settings import ProgramSettings
 from decide.qt.mainwindow.settings import SettingsFormWidget
@@ -23,6 +25,8 @@ from decide.qt.mainwindow.widgets import IssueWidget
 from decide.qt.mainwindow.widgets import MenuBar
 from decide.qt.mainwindow.widgets import SummaryWidget
 from decide.qt.utils import show_user_error
+
+logger = logging.getLogger(__name__)
 
 
 class ProgramData(QtCore.QObject):
@@ -147,8 +151,6 @@ class DecideMainWindow(QtWidgets.QMainWindow):
         utils.open_file_natively(log_filename)
 
     def show_error_report_dialog(self) -> None:
-        from decide.qt.mainwindow.errordialog import ErrorDialog
-
         ErrorDialog("Error message", self)
 
     def update_data_widgets(self) -> None:
@@ -180,8 +182,8 @@ class DecideMainWindow(QtWidgets.QMainWindow):
         self.overview_widget.update_widget()
 
     def open_current_input_window_with_current_data(self) -> None:
-        from decide.qt.inputwindow.gui import InputWindow
-        from decide.qt.inputwindow.gui import register_app
+        from decide.qt.inputwindow.gui import InputWindow  # noqa: PLC0415
+        from decide.qt.inputwindow.gui import register_app  # noqa: PLC0415
 
         if self.settings and self.settings.input_filename:
             ex = InputWindow(self)
@@ -213,8 +215,8 @@ class DecideMainWindow(QtWidgets.QMainWindow):
             self.start.setDisabled(True)
 
     def open_data_view(self) -> None:
-        from decide.qt.inputwindow.gui import InputWindow
-        from decide.qt.inputwindow.gui import register_app
+        from decide.qt.inputwindow.gui import InputWindow  # noqa: PLC0415
+        from decide.qt.inputwindow.gui import register_app  # noqa: PLC0415
 
         ex = InputWindow(self)
 
@@ -249,8 +251,6 @@ class DecideMainWindow(QtWidgets.QMainWindow):
                         f"Your input file contains errors. The red rows are not valid."
                         f" Hover with your mouse over the row for more information.\n{error_list}",
                     )
-                    from decide.qt.mainwindow.errorgrid import ErrorGrid
-
                     ErrorGrid(data_file, self)
 
     def handle_stderr(self) -> None:
@@ -259,7 +259,7 @@ class DecideMainWindow(QtWidgets.QMainWindow):
         self.message(stderr)
 
     def message(self, s) -> None:
-        print(s)
+        sys.stdout.write(f"{s}\n")
 
     def handle_stdout(self):
         data = self.process.readAllStandardOutput()
@@ -428,7 +428,7 @@ class DecideMainWindow(QtWidgets.QMainWindow):
                 self.settings_widget.load()
 
             except ET.ParseError:
-                logging.info("Invalid xml")
+                logger.info("Invalid xml")
 
     def save_settings(self) -> None:
         self.settings_widget.save()

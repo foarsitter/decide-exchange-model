@@ -1,7 +1,6 @@
 import copy
 import csv
 import math
-import os
 from _csv import Writer
 from collections import OrderedDict
 from collections import defaultdict
@@ -11,14 +10,13 @@ import matplotlib.pyplot as plt
 
 from decide.model import base
 from decide.model import calculations
+from decide.model.equalgain import EqualGainModel
 from decide.model.observers import observer
 
-"""
-model (p=0.0, p=1.0) for each:
-    repetition: (1..n) times
-        iteration: (1..n) times
-            loop: for each possible exchange
-"""
+# model (p=0.0, p=1.0) for each:
+#     repetition: (1..n) times
+#         iteration: (1..n) times
+#             loop: for each possible exchange
 
 
 class IssueDevelopment(observer.Observer):
@@ -27,6 +25,7 @@ class IssueDevelopment(observer.Observer):
     def __init__(
         self,
         observable: observer.Observable,
+        *,
         write_voting_position: bool = True,
         summary_only: bool = False,
     ) -> None:
@@ -52,7 +51,9 @@ class IssueDevelopment(observer.Observer):
             lambda: defaultdict(lambda: defaultdict(list)),
         )
 
-        self.denominator = 0  # TODO remove or document this attribute
+        self.denominator = (
+            0  # TODO remove or document this attribute  # noqa: FIX002, TD002, TD003, TD004
+        )
 
         self.summary_only = summary_only
 
@@ -89,13 +90,13 @@ class IssueDevelopment(observer.Observer):
         :param repetition:
         :return:
         """
-        if not os.path.exists(
+        if not Path(
             f"{self.output_directory}/issues/{repetition}",
-        ):
-            os.makedirs(f"{self.output_directory}/issues/{repetition}/csv")
-            os.makedirs(
+        ).exists():
+            Path(f"{self.output_directory}/issues/{repetition}/csv").mkdir(parents=True)
+            Path(
                 f"{self.output_directory}/issues/{repetition}/charts",
-            )
+            ).mkdir(parents=True)
 
     def before_repetitions(self, repetitions, iterations, randomized_value=None) -> None:
         pass
@@ -114,9 +115,9 @@ class IssueDevelopment(observer.Observer):
 
     def after_loop(
         self,
-        realized: list[base.AbstractExchange],
+        realized: list[base.AbstractExchange],  # noqa: ARG002
         iteration: int,
-        repetition: int,
+        repetition: int,  # noqa: ARG002
     ) -> None:
         """After each round we calculate the variance
         :param repetition:
@@ -158,7 +159,7 @@ class IssueDevelopment(observer.Observer):
         self.preference_loss[issue]["nbs"].append(nbs_var)
         self.preference_loss_sum[issue]["nbs"][iteration].append(nbs_var)
 
-    def end_loop(self, iteration: int, repetition: int) -> None:
+    def end_loop(self, iteration: int, repetition: int) -> None:  # noqa: ARG002
         """Before each round we calculate the voting position
         :param repetition:
         :param iteration:1
@@ -196,14 +197,13 @@ class IssueDevelopment(observer.Observer):
             return
 
         for issue in self.preference_history:
-            with open(
+            with Path(
                 f"{self.output_directory}/issues/{repetition}/csv/{issue}.{self._get_salt}.csv",
-                "w",
-            ) as csv_file:
+            ).open("w") as csv_file:
                 writer = csv.writer(csv_file, delimiter=";", lineterminator="\n")
                 self.write_issue_after_iterations_to_file(repetition, writer, issue)
 
-    def write_issue_after_iterations_to_file(self, repetition, writer: Writer, issue) -> None:
+    def write_issue_after_iterations_to_file(self, repetition, writer: Writer, issue) -> None:  # noqa: C901, PLR0915
         self.issue_obj = self.model_ref.issues[issue]
 
         heading = ["rnd-" + str(x) for x in range(len(self.preference_history[issue]["nbs"]))]
@@ -384,22 +384,21 @@ class IssueDevelopment(observer.Observer):
             for actor_id, value in od.items():
                 writer.writerow([actor_id, *value])
 
-    def after_repetitions(self) -> None:
+    def after_repetitions(self) -> None:  # noqa: PLR0915
         """Write all the results to a summary with the averages for all repetitions
         :return:
         """
         self._create_directories("summary")
 
         for issue in self.preference_history_sum:
-            with open(
+            with Path(
                 "{0}/issues/{2}/csv/{1}.{3}.{2}.csv".format(
                     self.output_directory,
                     issue,
                     "summary",
                     self._get_salt,
                 ),
-                "w",
-            ) as csv_file:
+            ).open("w") as csv_file:
                 writer = csv.writer(csv_file, delimiter=";", lineterminator="\n")
 
                 self.issue_obj = self.model_ref.issues[issue]
@@ -536,10 +535,10 @@ class IssueDevelopment(observer.Observer):
                 for actor, value in sorted(self.preference_history_sum[issue].items()):
                     actor_issue = self.model_ref.actor_issues[issue][actor]
 
-                    initial, var = calculations.average_and_variance(
+                    initial, _var = calculations.average_and_variance(
                         next(iter(value.values())),
                     )
-                    last, var = calculations.average_and_variance(
+                    last, _var = calculations.average_and_variance(
                         list(value.values())[-1],
                     )
 
@@ -587,10 +586,10 @@ class IssueDevelopment(observer.Observer):
                 for actor, value in sorted(self.voting_history_sum[issue].items()):
                     actor_issue = self.model_ref.actor_issues[issue][actor]
 
-                    initial, var = calculations.average_and_variance(
+                    initial, _var = calculations.average_and_variance(
                         next(iter(value.values())),
                     )
-                    last, var = calculations.average_and_variance(
+                    last, _var = calculations.average_and_variance(
                         list(value.values())[-1],
                     )
 
@@ -640,7 +639,12 @@ class IssueDevelopment(observer.Observer):
                     )
 
     def _write_history_sum(
-        self, writer: Writer, heading: list[str], issue, data, label: str
+        self,
+        writer: Writer,
+        heading: list[str],
+        issue,
+        data,
+        label: str,
     ) -> None:
         var_rows = []
 
@@ -691,8 +695,6 @@ class IssueDevelopment(observer.Observer):
     @property
     def _get_salt(self) -> str:
         model_name = "random"
-        from decide.model.equalgain import EqualGainModel
-
         if isinstance(self.model_ref, EqualGainModel):
             model_name = "equal"
             if self.model_ref.randomized_value is not None:

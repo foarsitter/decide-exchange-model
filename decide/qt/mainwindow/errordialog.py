@@ -1,5 +1,7 @@
+import contextlib
 import logging
 import sys
+from pathlib import Path
 
 import requests
 from PyQt6 import QtWidgets
@@ -91,32 +93,26 @@ class ErrorDialog(QDialog):
             QMessageBox.StandardButton.No,
         )
 
-        settings = None
-        input_data = None
-
         if confirm == QMessageBox.StandardButton.Yes:
             files = {}
 
-            if self.settings_checkbox.isChecked():
-                settings = open(self.settings.settings_file_path())
-                files["settings"] = settings
-            if self.input_file_checkbox.isChecked():
-                input_data = open(self.settings.input_filename)
-                files["input_data"] = input_data
+            with contextlib.ExitStack() as stack:
+                if self.settings_checkbox.isChecked():
+                    files["settings"] = stack.enter_context(
+                        Path(self.settings.settings_file_path()).open(),
+                    )
+                if self.input_file_checkbox.isChecked():
+                    files["input_data"] = stack.enter_context(
+                        Path(self.settings.input_filename).open(),
+                    )
 
-            response = requests.post(
-                url="https://jelmertmail.nl/decide/",
-                data={"message": self.error_message.toPlainText()},
-                files=files,
-            )
+                response = requests.post(  # noqa: S113
+                    url="https://jelmertmail.nl/decide/",
+                    data={"message": self.error_message.toPlainText()},
+                    files=files,
+                )
 
-            QtWidgets.QMessageBox.about(self, "Server response", str(response.content))
-
-            if settings:
-                settings.close()
-
-            if input_data:
-                input_data.close()
+                QtWidgets.QMessageBox.about(self, "Server response", str(response.content))
 
 
 def main() -> None:

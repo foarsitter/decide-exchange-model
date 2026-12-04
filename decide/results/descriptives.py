@@ -1,11 +1,7 @@
-import logging
 import os
 from pathlib import Path
-from zipfile import Path
 
 import pandas as pd
-from click.types import Path
-from matplotlib.path import Path
 from pandas.errors import DataError
 from peewee import DatabaseProxy
 
@@ -21,7 +17,9 @@ pd.set_option("display.max_columns", 500)
 
 
 def write_summary_result(
-    conn: DatabaseProxy, model_run_ids: list[int], output_directory: Path
+    conn: DatabaseProxy,
+    model_run_ids: list[int],
+    output_directory: Path,
 ) -> None:
     sql = f"""SELECT COUNT(*)   exchanges_count,
            SUM(ea.eu) utility_sum,
@@ -35,11 +33,11 @@ def write_summary_result(
              JOIN repetition r on i.repetition_id = r.id
              JOIN modelrun m on r.model_run_id = m.id
     WHERE m.id in ({list_to_sql_param(model_run_ids)})
-    GROUP BY a.id, m.p;"""
+    GROUP BY a.id, m.p;"""  # noqa: S608
 
     df = pd.read_sql_query(
         sql=sql,
-        con=conn._state.conn,
+        con=conn._state.conn,  # noqa: SLF001
         index_col=["actor", "p"],
     )
 

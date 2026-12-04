@@ -1,7 +1,7 @@
-from datetime import datetime
-from datetime import UTC
 import re
 import sys
+from datetime import UTC
+from datetime import datetime
 from pathlib import Path
 
 import toml

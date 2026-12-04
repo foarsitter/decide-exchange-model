@@ -1,11 +1,8 @@
 import logging
 import os
 from pathlib import Path
-from zipfile import Path
 
 import pandas as pd
-from click.types import Path
-from matplotlib.path import Path
 from peewee import DatabaseProxy
 
 from decide import data_folder
@@ -46,7 +43,7 @@ def write_result(
           WHERE  ai.type = 'after' AND i2.pointer = ? AND m.id = ?
          GROUP BY m.id,r.id, i2.id, i.id) a
     """,
-        conn._state.conn,
+        conn._state.conn,  # noqa: SLF001
         params=(
             last_iteration,
             model_run_id,
@@ -58,11 +55,11 @@ def write_result(
     logger.info("Calculating covariance", last_iteration=last_iteration, model_run_id=model_run_id)
 
     for p in sorted(set(df.index)):
-        x = df.loc[p].pivot(index="pointer", columns="issue", values="nbs").cov().round(5)
+        x = df.loc[p].pivot(index="pointer", columns="issue", values="nbs").cov().round(5)  # noqa: PD010
 
         x.to_csv(output_directory / f"covariance.equal-{p}.csv")
 
-        logging.info(f"writen covariance table for p={p}")
+        logging.getLogger(__name__).info("writen covariance table for p=%s", p)
 
 
 if __name__ == "__main__":

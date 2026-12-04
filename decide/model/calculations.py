@@ -77,7 +77,7 @@ def adjusted_nbs(actor_issues, updates, actor, new_position, denominator) -> Dec
     positions = {v.actor: v.position for v in actor_issues.values()}
 
     for key, value in updates.items():
-        if key in positions:  # TODO: this should not be possible
+        if key in positions:  # TODO: this should not be possible  # noqa: FIX002, TD002, TD003
             positions[key] = value
 
     if actor not in positions:
@@ -92,7 +92,7 @@ def adjusted_nbs(actor_issues, updates, actor, new_position, denominator) -> Dec
     return nbs_math.nash_bargaining_solution(numerator, denominator)
 
 
-def adjusted_nbs_by_position(actor_issues, updates, actor, x_pos, new_nbs, denominator) -> Decimal:
+def adjusted_nbs_by_position(actor_issues, updates, actor, x_pos, new_nbs, denominator) -> Decimal:  # noqa: PLR0913
     """Calculate the shift the actor has to make for the outcome to become ``new_nbs``.
 
     The result is relative to ``x_pos`` (a delta, not a position): the weighted

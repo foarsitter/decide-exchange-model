@@ -51,16 +51,12 @@ def test_actor_issue_filter() -> None:
     issues = [issue_1, issue_2, issue_3]
     issue_whitelist = issues[1:]
 
-    data = []
-
-    for issue in issues:
-        data.append([types.PartialIssue.starts_with, issue, issue])
+    data = [[types.PartialIssue.starts_with, issue, issue] for issue in issues]
 
     for actor in actors:
         data.append([types.PartialActor.starts_with, actor, actor])
 
-        for issue in issues:
-            data.append([types.ActorIssue.starts_with, actor, issue, 100, 1, 1])
+        data.extend([types.ActorIssue.starts_with, actor, issue, 100, 1, 1] for issue in issues)
 
     data_file = reader.InputDataFile()
     data_file.parse_rows(data)

@@ -105,12 +105,16 @@ format.docstring-code-line-length = "dynamic"
 format.docstring-code-format = false
 lint.select = [ "ALL" ]
 lint.ignore = [ "ANN", "D" ]
+# Tests assert, compare against literal values and reach into internals on purpose.
+lint.per-file-ignores."**/conftest.py" = [ "PLR2004", "S101", "SLF001" ]
+lint.per-file-ignores."**/test/**" = [ "PLR0124", "PLR2004", "S101", "SLF001" ]
+lint.per-file-ignores."**/tests/**" = [ "PLR0124", "PLR2004", "S101", "SLF001" ]
+
 # Allow fix for all enabled rules (when `--fix`) is provided.
 lint.fixable = [ "ALL" ]
 lint.unfixable = [  ]
 # Allow unused variables when underscore-prefixed.
 lint.dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
-
 lint.isort.force-single-line = true
 
 [tool.coverage]

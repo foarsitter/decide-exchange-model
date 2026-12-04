@@ -124,8 +124,9 @@ def test_issue_validate_interval() -> None:
 
     issue.validate_interval()
 
+    issue.lower = 120
+
     with pytest.raises(ValidationError):
-        issue.lower = 120
         issue.validate_interval()
 
 
@@ -136,8 +137,9 @@ def test_actor_issue_validate_position() -> None:
 
     actor_issue.validate_position(issue)
 
+    actor_issue.position = 999
+
     with pytest.raises(ValidationError):
-        actor_issue.position = 999
         actor_issue.validate_position(issue)
 
 

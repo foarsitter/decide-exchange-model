@@ -1,4 +1,10 @@
 import logging
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from decide.model.observers import observer
+
+logger = logging.getLogger(__name__)
 
 
 class ModelLoop:
@@ -34,7 +40,7 @@ class ModelLoop:
                 self.event_handler.removed_exchanges(removed_exchanges)
                 self.event_handler.execute_exchange(realize_exchange)
             elif self.model.VERBOSE:
-                logging.info(realize_exchange)
+                logger.info(realize_exchange)
 
         # call the event for ending the loop
         self.event_handler.after_loop(

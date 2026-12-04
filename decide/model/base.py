@@ -2,9 +2,26 @@ import logging
 from collections import defaultdict
 from decimal import Decimal
 from itertools import combinations
+from typing import ClassVar
 from typing import NoReturn
 
+from decide.data.database import Actor as ModelActor
 from decide.model import calculations
+
+logger = logging.getLogger(__name__)
+
+# positions are normalized to the interval [0, 100]
+POSITION_MAX = 100
+# differences smaller than this are treated as zero
+TOLERANCE = 1e-10
+# maximum difference in utility for which two gains are still considered equal
+EQUAL_GAIN_TOLERANCE = 0.0001
+# an issue combination always consists of two groups
+GROUP_COUNT = 2
+
+
+class ModelError(Exception):
+    """The model ended up in a state which should not be possible."""
 
 
 class Issue:
@@ -95,8 +112,6 @@ class Actor:
             self.actor_id = name
 
     def __eq__(self, other):
-        from decide.data.database import Actor as ModelActor
-
         if isinstance(other, str):
             return self.actor_id == str(other)
         if isinstance(other, int):
@@ -116,7 +131,7 @@ class Actor:
         """
         if not isinstance(other, Actor):
             msg = "error"
-            raise ValueError(msg)
+            raise ValueError(msg)  # noqa: TRY004
 
         return self.actor_id < other.actor_id
 
@@ -137,7 +152,12 @@ class ActorIssue:
     """Represents a combination between an actor and issue."""
 
     def __init__(
-        self, actor: Actor, issue: Issue, position: Decimal, salience: Decimal, power: Decimal
+        self,
+        actor: Actor,
+        issue: Issue,
+        position: Decimal,
+        salience: Decimal,
+        power: Decimal,
     ) -> None:
         """:param actor: Actor
         :param issue: Issue
@@ -161,7 +181,12 @@ class ActorIssue:
         return self.left
 
     def __str__(self) -> str:
-        return f"{self.actor.name} on {self.issue.name} with x={self.position}, s={self.salience}, c={self.power}"
+        return (
+            f"{self.actor.name} on {self.issue.name} "
+            f"with x={self.position}, s={self.salience}, c={self.power}"
+        )
+
+    __hash__ = None
 
     def __eq__(self, other):
         """True when the name and issue are the same
@@ -264,14 +289,14 @@ class AbstractExchangeActor:
         :param move:
         :return:
         """
-        if abs(move) > 100 or abs(move) <= 1e-10:
+        if abs(move) > POSITION_MAX or abs(move) <= TOLERANCE:
             return False
 
         # if an exchange is on the edges there is no move posible
-        if self.supply.position + move < 0 or self.supply.position + move > 100:
+        if self.supply.position + move < 0 or self.supply.position + move > POSITION_MAX:
             return False
 
-        if sum(self.moves) > 100:
+        if sum(self.moves) > POSITION_MAX:
             return False
 
         moves_min = min(self.moves)
@@ -354,7 +379,8 @@ class AbstractExchangeActor:
         return self.demand.issue == other.demand.issue
 
     def check_nbs(self) -> None:
-        """Calculate if the outcome doesn't shifts over the original position of the demand actor of his first exchange.
+        """Calculate if the outcome doesn't shifts over the original position of the demand actor
+        of his first exchange.
         :return:
         """
         self.nbs_0 = self.adjust_nbs(self.supply.position)
@@ -375,11 +401,11 @@ class AbstractExchangeActor:
         if (x - self.nbs_0) >= 0 and (x - self.nbs_1) >= 0:
             if not check:
                 msg = "test"
-                raise Exception(msg)
+                raise ModelError(msg)
         elif (x - self.nbs_0) <= 0 and (x - self.nbs_1) <= 0:
             if not check_2:
                 msg = "test123"
-                raise Exception(msg)
+                raise ModelError(msg)
         else:
             delta = abs(
                 calculations.adjusted_nbs_by_position(
@@ -436,9 +462,9 @@ class AbstractExchangeActor:
                 self.exchange.dq,
             )
 
-            if abs(eui - euj) > 0.0001:
+            if abs(eui - euj) > EQUAL_GAIN_TOLERANCE:
                 msg = "Expected equal gain"
-                raise Exception(msg)
+                raise ModelError(msg)
             self.exchange.gain = abs(eui)
 
             b1 = self.opposite_actor.is_move_valid(self.opposite_actor.move)
@@ -446,9 +472,13 @@ class AbstractExchangeActor:
 
             self.nbs_1 = self.adjust_nbs(self.y)
 
-            if abs(self.nbs_1 - self.y) > 1e-10:
-                logging.debug(
-                    f"The new calculated MDS is not exactly the same as the new position of the actor (nbs 0 {self.nbs_0} nbs 1: {self.nbs_1} y: {self.y})",
+            if abs(self.nbs_1 - self.y) > TOLERANCE:
+                logger.debug(
+                    "The new calculated MDS is not exactly the same as the new position of "
+                    "the actor (nbs 0 %s nbs 1: %s y: %s)",
+                    self.nbs_0,
+                    self.nbs_1,
+                    self.y,
                 )
 
             self.exchange.is_valid = b1 and b2
@@ -460,8 +490,16 @@ class AbstractExchangeActor:
         :return: String representation of the object.
         """
         if hasattr(self, "eu"):
-            return f"{self.actor.name} {self.supply.issue.name} eu={round(self.eu, 2)}, x={self.supply.position} y={self.y}, d={self.opposite_actor.demand.position}"
-        return f"{self.actor.name} {self.supply.issue.name} {self.supply.position} {self.y} ({self.opposite_actor.demand.position})"
+            return (
+                f"{self.actor.name} {self.supply.issue.name} eu={round(self.eu, 2)}, "
+                f"x={self.supply.position} y={self.y}, d={self.opposite_actor.demand.position}"
+            )
+        return (
+            f"{self.actor.name} {self.supply.issue.name} {self.supply.position} {self.y} "
+            f"({self.opposite_actor.demand.position})"
+        )
+
+    __hash__ = None
 
     def __eq__(self, other):
         return (
@@ -476,7 +514,7 @@ class AbstractExchange:
 
     actor_class = AbstractExchangeActor
 
-    def __init__(self, i, j, p, q, m, groups) -> None:
+    def __init__(self, i, j, p, q, m, groups) -> None:  # noqa: PLR0913
         """An exchange between two actors and two issues. Each actor has a demand and supply issue
         :param i: Actor
         :param j: Actor
@@ -508,7 +546,8 @@ class AbstractExchange:
         # whereas issue q is the demand issue of i and the supply issue of j.
         # If (2) holds,
         # issue q is the supply issue of i and issue p is the supply issue of j.
-        # if ( (model$s_matrix[p, i] / model$s_matrix[q, i]) < (model$s_matrix[p, j] / model$s_matrix[q, j]))
+        # if ( (model$s_matrix[p, i] / model$s_matrix[q, i])
+        #      < (model$s_matrix[p, j] / model$s_matrix[q, j]))
         if (m.get_value(i, p, "s") / m.get_value(i, q, "s")) < (
             m.get_value(j, p, "s") / m.get_value(j, q, "s")
         ):
@@ -554,12 +593,14 @@ class AbstractExchange:
         self.j.moves.pop()
 
     def invalidate_exchange_by_supply(self, exchange) -> bool:
-        """If the actors and supply issues match one or both the actors from the exchange that is executed,
-        this exchange invalidates and needs to be recalculated.
+        """If the actors and supply issues match one or both the actors from the exchange that is
+        executed, this exchange invalidates and needs to be recalculated.
 
-        When the move invalidates, erase the current values for the move so the new values can be calculated.
+        When the move invalidates, erase the current values for the move so the new values can be
+        calculated.
 
-        If both the cases happen (i equals j and j equals i) the exchange is identical, this is not posible.
+        If both the cases happen (i equals j and j equals i) the exchange is identical, this is not
+        posible.
 
         :param exchange:
         :return:
@@ -589,7 +630,7 @@ class AbstractExchange:
             self.invalidate_move()
         elif invalid_i and invalid_j:
             msg = f"Exchanges are equal: {self!s} and {exchange!s}"
-            raise Exception(
+            raise ModelError(
                 msg,
             )
 
@@ -670,7 +711,7 @@ class AbstractExchange:
         ):
             return True
         msg = "invalid group combination [%,%]"
-        raise Exception(
+        raise ModelError(
             msg,
         )
 
@@ -678,7 +719,7 @@ class AbstractExchange:
         """When groups[0] is not a and not d, the b&c group is inner.
         If groups[0] == a, then groups[1] has to be D.
         """
-        if len(self.groups) != 2:
+        if len(self.groups) != GROUP_COUNT:
             msg = "Too much groups given!"
             raise ValueError(msg)
 
@@ -702,6 +743,8 @@ class AbstractExchange:
     def __bool__(self) -> bool:
         return self.is_valid
 
+    __hash__ = None
+
     def __eq__(self, other):
         return self.i == other.i and self.j == other.j
 
@@ -711,7 +754,7 @@ class AbstractModel:
     FIXED_WEIGHT = 0.1
     VERBOSE = True  # verbose messages for debugging
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, **kwargs) -> None:  # noqa: ARG002
         self.issues = {}
         self.actor_issues = defaultdict(dict)
         self.actors = {}
@@ -767,7 +810,7 @@ class AbstractModel:
         self.actors[actor] = actor
         return actor
 
-    def add_issue(self, issue_name, issue_id=None, comment: str = "") -> Issue:
+    def add_issue(self, issue_name, issue_id=None, comment: str = "") -> Issue:  # noqa: ARG002
         """Add an issue to the model
         :param comment:
         :param issue_id:
@@ -839,7 +882,7 @@ class AbstractModel:
         self.exchanges.append(e)
         return e
 
-    eui = []
+    eui: ClassVar[list] = []
 
     def calc_nbs(self) -> None:
         """
@@ -857,7 +900,9 @@ class AbstractModel:
             self.nbs[issue] = nbs
 
     def determine_positions(self) -> None:
-        """Determine if the position of an actor is left or right of the Nash Bargaining Solution on an issue."""
+        """Determine if the position of an actor is left or right of the Nash Bargaining Solution
+        on an issue.
+        """
         for issue_name, issue_nbs in self.nbs.items():
             for actor_issue in self.actor_issues[issue_name].values():
                 actor_issue.is_left_to_nbs(issue_nbs)
@@ -962,7 +1007,8 @@ class AbstractModel:
     def create_existing_issue_set_key(self, p, q) -> str:
         """Create a combination of issue so it can be used as key."""
         issue_set_key = f"{p}-{q}"
-        # an combination only exists once, so it can happen that we have to change the sequence of the keys
+        # an combination only exists once, so it can happen that we have to change the sequence of
+        # the keys
         if issue_set_key not in self.groups:
             issue_set_key = f"{q}-{p}"
 
@@ -982,7 +1028,7 @@ class AbstractModel:
         )
 
     @staticmethod
-    def new_exchange_factory(i, j, p, q, model_ref, groups) -> NoReturn:
+    def new_exchange_factory(i, j, p, q, model_ref, groups) -> NoReturn:  # noqa: PLR0913
         """Creates a new Exchange set
         :param groups:
         :param model_ref:

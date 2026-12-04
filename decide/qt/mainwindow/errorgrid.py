@@ -1,5 +1,4 @@
 import logging
-import os
 import sys
 
 from PyQt6 import QtWidgets
@@ -12,7 +11,9 @@ from decide.qt.utils import exception_hook
 
 
 class ErrorGrid(QDialog):
-    """Visualisation of the input file in a dialog to inform the user of the errors a input file has."""
+    """Visualisation of the input file in a dialog to inform the user of the errors a input file
+    has.
+    """
 
     def __init__(self, data_file: InputDataFile, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -38,7 +39,6 @@ class ErrorGrid(QDialog):
 
         self.setLayout(layout)
         self.showMaximized()
-        # self.setGeometry(300, 300, 400, 400)
         self.setWindowTitle("Error reporting tool")
 
         self.init_grid()

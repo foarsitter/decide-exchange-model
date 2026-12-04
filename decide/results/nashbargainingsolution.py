@@ -1,10 +1,7 @@
 import os
 from pathlib import Path
-from zipfile import Path
 
 import pandas as pd
-from click.types import Path
-from matplotlib.path import Path
 from peewee import DatabaseProxy
 
 from decide import data_folder
@@ -45,8 +42,8 @@ def write_summary_result(
             LEFT JOIN modelrun m ON r.model_run_id = m.id
           WHERE  ai.type = '{ai_type}' AND m.id IN ({list_to_sql_param(model_run_ids)})
          GROUP BY m.id,r.id, i2.id, i.id) a
-    """,
-        conn._state.conn,
+    """,  # noqa: S608
+        conn._state.conn,  # noqa: SLF001
         index_col="p",
         columns=["mds"],
     )
@@ -59,7 +56,7 @@ def write_summary_result(
             aggfunc="mean",
         )
         table_avg.to_csv(output_directory / f"mds_average_{x_type}.csv")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.exception(e)
 
     try:
@@ -71,7 +68,7 @@ def write_summary_result(
             aggfunc="var",
         )
         table_var.to_csv(output_directory / f"mds_variance_{x_type}.csv")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.exception(e)
 
     sql_2 = f"""SELECT issue.name, issue.id, issue.lower, issue.upper
@@ -80,7 +77,7 @@ INNER JOIN dataset d on issue.data_set_id = d.id
 INNER JOIN modelrun m on d.id = m.data_set_id
 WHERE m.id IN ({list_to_sql_param(model_run_ids)})
 GROUP BY issue.name, issue.id, issue.lower, issue.upper
-ORDER BY issue.name"""
+ORDER BY issue.name"""  # noqa: S608
 
     cursor = conn.execute_sql(sql=sql_2, params=[])
     issues = cursor.fetchall()
@@ -118,8 +115,8 @@ FROM (SELECT sum(ai.position * ai.power * ai.salience) AS numerator,
         AND m.id IN({list_to_sql_param(model_run_ids)})
         AND i.id = {issue_id}
       GROUP BY m.id, r.id, i2.id, i.id) a
-        """,
-            conn._state.conn,
+        """,  # noqa: S608
+            conn._state.conn,  # noqa: SLF001
             index_col="p",
             columns=["mds"],
         )
@@ -148,7 +145,7 @@ FROM (SELECT sum(ai.position * ai.power * ai.salience) AS numerator,
                 bbox_extra_artists=(lgd,),
                 bbox_inches="tight",
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.exception(e)
 
 

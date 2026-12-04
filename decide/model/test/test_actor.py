@@ -23,7 +23,6 @@ def test_actor_functions() -> None:
 
     assert actor1 is not None
 
-    # self.assertFalse(actor1 is None)
     with pytest.raises(NotImplementedError):
         assert actor1 == Issue("mock")
 
@@ -36,5 +35,5 @@ def test_actor_functions() -> None:
 
     assert actor1 < actor3
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="error"):
         assert actor1 < Issue("Mock")

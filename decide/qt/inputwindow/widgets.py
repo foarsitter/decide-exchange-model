@@ -27,7 +27,7 @@ from decide.qt.mainwindow.helpers import normalize
 
 
 class BoxLayout(QGroupBox):
-    def __init__(self, title: str, btn=True) -> None:
+    def __init__(self, title: str, *, btn=True) -> None:
         super().__init__(title)
 
         self.scroll_area = QScrollArea(self)
@@ -71,10 +71,9 @@ class BoxLayout(QGroupBox):
         row = pointer if pointer else self._row_pointer
 
         for column, arg in enumerate(args):
-            if isinstance(arg, str):
-                arg = QLabel(arg)
+            widget = QLabel(arg) if isinstance(arg, str) else arg
 
-            self.grid_layout.addWidget(arg, row, column)
+            self.grid_layout.addWidget(widget, row, column)
 
         self._row_pointer += 1
 
@@ -229,7 +228,10 @@ class IssueWidget(BoxLayout):
         return comment_button
 
     def add_issue(
-        self, name=None, lower: Decimal = Decimal(0), upper: Decimal = Decimal("100.0")
+        self,
+        name=None,
+        lower: Decimal = Decimal(0),
+        upper: Decimal = Decimal("100.0"),
     ) -> IssueInputModel:
         if not name:
             name = self.create_issue_name()
@@ -406,10 +408,9 @@ class PositionSalienceWidget(QWidget):
         row = pointer if pointer else self._row_pointer
 
         for column, arg in enumerate(args):
-            if isinstance(arg, str):
-                arg = QLabel(arg)
+            widget = QLabel(arg) if isinstance(arg, str) else arg
 
-            self.grid_layout.addWidget(arg, row, column)
+            self.grid_layout.addWidget(widget, row, column)
 
         self._row_pointer += 1
 

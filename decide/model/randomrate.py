@@ -2,13 +2,20 @@ import logging
 import random
 import uuid
 from collections import defaultdict
-from decimal import *
+from decimal import Decimal
 from operator import attrgetter
 
+from decide.model.base import POSITION_MAX
 from decide.model.base import AbstractExchangeActor
+from decide.model.base import ModelError
 
 from . import base
 from . import calculations
+
+logger = logging.getLogger(__name__)
+
+# number of times the same amount of exchanges may be left before we call it a deadlock
+DEADLOCK_LIMIT = 1024
 
 
 class RandomRateExchangeActor(base.AbstractExchangeActor):
@@ -18,11 +25,14 @@ class RandomRateExchangeActor(base.AbstractExchangeActor):
     """
 
     def __str__(self) -> str:
-        return f"{self.actor.name} {self.supply.issue} {self.supply.position:.1f} {self.y:.1f} ({self.opposite_actor.demand.position:.1f}) {self.eu:.10f} "
+        return (
+            f"{self.actor.name} {self.supply.issue} {self.supply.position:.1f} {self.y:.1f} "
+            f"({self.opposite_actor.demand.position:.1f}) {self.eu:.10f} "
+        )
 
     def recalculate(self, delta_eu, increase) -> None:
-        # we should not need the opposite actor, because the move isn't effecting the other actors position
-        # opposite = self.exchange.opposite_actor
+        # we should not need the opposite actor, because the move isn't effecting the other actors
+        # position
 
         delta_o = delta_eu / self.supply.salience
 
@@ -81,7 +91,7 @@ class RandomRateExchangeActor(base.AbstractExchangeActor):
         self.exchange.is_valid = self.is_move_valid(move)
         if self.exchange.is_valid:
             self.y = position
-            if self.exchange.i.y > 100 or self.exchange.j.y > 100:
+            if self.exchange.i.y > POSITION_MAX or self.exchange.j.y > POSITION_MAX:
                 self.exchange.is_valid = False
             if self.exchange.i.y < 0 or self.exchange.j.y < 0:
                 self.exchange.is_valid = False
@@ -98,7 +108,7 @@ class RandomRateExchange(base.AbstractExchange):
     actor_class = RandomRateExchangeActor
     """ For the factory, so the Abstract know's which type he has to create  """
 
-    def __init__(self, i, j, p, q, m, groups) -> None:
+    def __init__(self, i, j, p, q, m, groups) -> None:  # noqa: PLR0913
         super().__init__(i, j, p, q, m, groups)
 
         self.i.exchange = self
@@ -119,8 +129,8 @@ class RandomRateExchange(base.AbstractExchange):
             if b > a:
                 a, b = b, a
 
-            self.dp = Decimal(random.uniform(a, b))
-            self.dq = Decimal(random.uniform(a, b))
+            self.dp = Decimal(random.uniform(a, b))  # noqa: S311
+            self.dq = Decimal(random.uniform(a, b))  # noqa: S311
 
         self.i.move = calculations.reverse_move(
             self.model.actor_issues[self.i.supply_issue],
@@ -183,9 +193,9 @@ class RandomRateExchange(base.AbstractExchange):
             return self.j
 
         msg = f"Actor {item} not in exchange"
-        raise Exception(msg)
+        raise ModelError(msg)
 
-    def csv_row(self, head: bool = False):
+    def csv_row(self, *, head: bool = False):
         if head:
             return [
                 # the actors
@@ -261,7 +271,7 @@ class RandomRateModel(base.AbstractModel):
     def sort_exchanges(self) -> None:
         pass
 
-    def highest_gain(self):
+    def highest_gain(self):  # noqa: C901, PLR0912
         deadlock = defaultdict(int)
 
         while len(self.exchanges) > 0:
@@ -286,15 +296,15 @@ class RandomRateModel(base.AbstractModel):
                     exchange_actor.eu,
                 )
                 exchange_actors_by_gain[exchange_actor.actor.name][exchange_actor.eu].append(
-                    exchange_actor
+                    exchange_actor,
                 )
 
-            if deadlock[len(self.exchanges)] > 1024:
+            if deadlock[len(self.exchanges)] > DEADLOCK_LIMIT:
                 # this should never happen?
-                logging.info("deadlock")
+                logger.info("deadlock")
 
                 for ex in self.exchanges:
-                    logging.info(ex)
+                    logger.info(ex)
 
                 self.exchanges.clear()
                 return None
@@ -302,16 +312,18 @@ class RandomRateModel(base.AbstractModel):
             # is there an exchange where both actors archive their highest gain
             for exchange_actor in exchange_actors:
                 # if an actor is not yet in the list, add him
-                # the list is sorted by gain so the first result is the exchange with the highest gain
-                # elif, if the actor experience a gain that is equal to the previous highest gain, mark the exchange
-                # to the highest also, return the exchange when this already is the case.
+                # the list is sorted by gain so the first result is the exchange with the highest
+                # gain
+                # elif, if the actor experience a gain that is equal to the previous highest gain,
+                # mark the exchange to the highest also, return the exchange when this already is
+                # the case.
                 if exchange_actor.actor_name not in highest_actors:
                     highest_actors[exchange_actor.actor_name] = exchange_actor
 
-                    # if the exchange is not yet present, mark this exchange as an exchange where on of the both actors
-                    # achieves his highest gain
-                    # otherwise this exchange is already marked, then we have found an exchange where both actors
-                    # achieve there highest gain
+                    # if the exchange is not yet present, mark this exchange as an exchange where
+                    # on of the both actors achieves his highest gain
+                    # otherwise this exchange is already marked, then we have found an exchange
+                    # where both actors achieve there highest gain
                     if exchange_actor.exchange.key not in exchange_by_key:
                         exchange_by_key[exchange_actor.exchange.key] = exchange_actor.exchange
                     else:
@@ -327,7 +339,8 @@ class RandomRateModel(base.AbstractModel):
 
             # lower highest gains
             for actor_name, values in exchange_actors_by_actor.items():
-                # do nothing when the actor has one exchange left because this exchange is automatically his highest
+                # do nothing when the actor has one exchange left because this exchange is
+                # automatically his highest
                 if len(values) > 1:
                     highest = values[0]
 
@@ -370,7 +383,7 @@ class RandomRateModel(base.AbstractModel):
         return None
 
     @staticmethod
-    def new_exchange_factory(i, j, p, q, model, groups) -> RandomRateExchange:
+    def new_exchange_factory(i, j, p, q, model, groups) -> RandomRateExchange:  # noqa: PLR0913
         """Creates a new instance of the RandomRateExchange."""
         return RandomRateExchange(i, j, p, q, model, groups)
 

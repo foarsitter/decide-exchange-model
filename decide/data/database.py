@@ -1,4 +1,5 @@
 import datetime
+from typing import ClassVar
 
 import peewee
 from playhouse.db_url import connect
@@ -162,7 +163,7 @@ class Externality(BaseModel):
 class Manager:
     """Helper for manage the state of the database."""
 
-    tables = [
+    tables: ClassVar[list] = [
         DataSet,
         Actor,
         Issue,
@@ -179,7 +180,6 @@ class Manager:
         self.database_path = database_path
 
     def init_database(self) -> None:
-        global connection
         db = connect(self.database_path)
         connection.initialize(db)
 

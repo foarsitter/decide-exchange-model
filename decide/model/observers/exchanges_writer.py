@@ -1,5 +1,6 @@
 from decide.data.utils import write_exchanges
 from decide.model import base
+from decide.model.equalgain import EqualGainModel
 from decide.model.observers import observer
 
 
@@ -11,6 +12,7 @@ class ExchangesWriter(observer.Observer):
     def __init__(
         self,
         observable: observer.Observable,
+        *,
         summary_only: bool = False,
         before: bool = False,
     ) -> None:
@@ -70,8 +72,6 @@ class ExchangesWriter(observer.Observer):
     @property
     def _get_salt(self) -> str:
         model_name = "random"
-        from decide.model.equalgain import EqualGainModel
-
         if isinstance(self.model_ref, EqualGainModel):
             model_name = "equal"
             if self.model_ref.randomized_value is not None:

@@ -13,7 +13,6 @@ renderer_ = [
     structlog.processors.TimeStamper(fmt="%Y-%m-%d %H:%M:%S", utc=False),
 ]
 
-# renderer_ += [structlog.dev.ConsoleRenderer()]
 renderer_ += [structlog.processors.JSONRenderer()]
 
 structlog.configure(
@@ -25,4 +24,3 @@ structlog.configure(
 )
 
 logger = structlog.get_logger()
-

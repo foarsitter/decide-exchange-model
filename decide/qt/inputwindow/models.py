@@ -81,13 +81,13 @@ class ActorInputModel(BaseInputModel):
     def power(self, value) -> None:
         self.set_power(value)
 
-    def set_name(self, value, silence=False) -> None:
+    def set_name(self, value, *, silence=False) -> None:
         self._name = value
 
         if self.is_valid() and not silence:
             signals.actor_changed.send(self, key="name", value=value)
 
-    def set_power(self, value, silence=False) -> None:
+    def set_power(self, value, *, silence=False) -> None:
         self._power = value
 
         if self.is_valid() and not silence:
@@ -151,19 +151,19 @@ class IssueInputModel(BaseInputModel):
     def upper(self, value) -> None:
         self.set_upper(value)
 
-    def set_name(self, value, silence=False) -> None:
+    def set_name(self, value, *, silence=False) -> None:
         self._name = value
 
         if self.is_valid() and not silence:
             signals.issue_changed.send(self, key="name", value=value)
 
-    def set_lower(self, value, silence=False) -> None:
+    def set_lower(self, value, *, silence=False) -> None:
         self._lower = value
 
         if self.is_valid() and not silence:
             signals.issue_changed.send(self, key="lower", value=value)
 
-    def set_upper(self, value, silence=False) -> None:
+    def set_upper(self, value, *, silence=False) -> None:
         self._upper = value
 
         if self.is_valid() and not silence:
@@ -230,17 +230,17 @@ class ActorIssueInputModel(BaseInputModel):
     def power(self) -> Decimal:
         return self._power
 
-    def set_position(self, value: Decimal, silence: bool = False) -> None:
+    def set_position(self, value: Decimal, *, silence: bool = False) -> None:
         self._position = value
         if self.is_valid() and not silence:
             signals.actor_issue_changed.send(self, key="position", value=value)
 
-    def set_power(self, value: Decimal, silence: bool = False) -> None:
+    def set_power(self, value: Decimal, *, silence: bool = False) -> None:
         self._power = value
         if self.is_valid() and not silence:
             signals.actor_issue_changed.send(self, key="power", value=value)
 
-    def set_salience(self, value: Decimal, silence: bool = False) -> None:
+    def set_salience(self, value: Decimal, *, silence: bool = False) -> None:
         self._salience = value
         if self.is_valid() and not silence:
             signals.actor_issue_changed.send(self, key="salience", value=value)

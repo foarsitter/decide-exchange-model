@@ -8,6 +8,13 @@ from decide.mathlib import exchange as exchange_math
 from decide.model import base
 from decide.model import calculations
 
+logger = logging.getLogger(__name__)
+
+# threshold for the uniform random draws: below it the first option is chosen
+EVEN_ODDS = 0.5
+# gains closer to each other than this are considered a tie
+TIE_TOLERANCE = 1e-20
+
 
 class UnequalGainError(Exception):
     """The Equal Gain exchange did not end with the same utility gain for both actors."""
@@ -40,7 +47,7 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
         self.v = "-"
         self.eu_max = "-"
 
-    def randomized_gain(self, u: float, v: float, z: Decimal) -> None:
+    def randomized_gain(self, u: float, v: float, z: Decimal) -> None:  # noqa: C901, PLR0912, PLR0915
         p = self.exchange.model.randomized_value
 
         eu = self.exchange.gain
@@ -55,7 +62,7 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
 
         apply_equal_length = False
         # does this actor WIN or LOSE
-        if v < 0.5:  # V < 0.5:
+        if v < EVEN_ODDS:  # V < 0.5:
             # wins
             a = self.eu_max - eu
 
@@ -89,7 +96,7 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
             calculations.expected_utility(self, exchange_ratio_q, exchange_ratio_p),
         )
 
-        if abs(eui_check - abs(eui)) > 1e-10:
+        if abs(eui_check - abs(eui)) > base.TOLERANCE:
             pass
 
         move_j = calculations.reverse_move(
@@ -231,10 +238,10 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
                     self.opposite_actor.is_adjusted_by_nbs = True
 
             else:
-                logging.info(
+                logger.info(
                     "SoftFail: when the shift for j is to large by a maximum shift of i, "
-                    "the maximum shift of j has to result in a lower shift for i. data="
-                    + str(self.exchange),
+                    "the maximum shift of j has to result in a lower shift for i. data=%s",
+                    self.exchange,
                 )
 
         else:
@@ -305,35 +312,39 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
                     ),
                 )
 
-                if p == 0 and abs(eui - euj) > 1e-10:
+                if p == 0 and abs(eui - euj) > base.TOLERANCE:
                     msg = "Fail: adjusting nbs."
-                    raise Exception(msg)
+                    raise base.ModelError(msg)
 
                 move_i = move_i_a
                 move_j = move_j_b
 
                 self.is_adjusted_by_nbs = True
 
-        if abs(abs(eui) - abs(eui_check)) > 1e-10:
+        if abs(abs(eui) - abs(eui_check)) > base.TOLERANCE:
             x = abs(eui - eui_check)
-            logging.info(f"fail: {x}")
-            # raise Exception('Fail: the expected utility of the check ({0})'
-            #                 ' does not match the expected utility ({1}), {2}.'
-            #                 .format(eui_check, eui,
-            #                         self.opposite_actor.is_adjusted_by_nbs))
+            logger.info("fail: %s", x)
 
-        if self.eu_max is None:
-            # if they are not equal (occurs by p=0.0)
-            if not abs(euj - eui) < 1e-10:
-                if (euj - eui) < 1e-10:
-                    msg = f"Fail: when eui_max is none (v=False), euj should be larger in this case. {self.opposite_actor.is_adjusted_by_nbs}"
-                    raise Exception(
-                        msg,
-                    )
+        # if they are not equal (occurs by p=0.0)
+        if (
+            self.eu_max is None
+            and not abs(euj - eui) < base.TOLERANCE
+            and (euj - eui) < base.TOLERANCE
+        ):
+            msg = (
+                "Fail: when eui_max is none (v=False), euj should be larger in this case. "
+                f"{self.opposite_actor.is_adjusted_by_nbs}"
+            )
+            raise base.ModelError(
+                msg,
+            )
 
-        if p == 0 and abs(eui - euj) > 1e-10:
-            msg = f"Fail: Equal Gain not equal with p=0.0 and nbs_adjusted={self.opposite_actor.is_adjusted_by_nbs}"
-            raise Exception(
+        if p == 0 and abs(eui - euj) > base.TOLERANCE:
+            msg = (
+                "Fail: Equal Gain not equal with p=0.0 and "
+                f"nbs_adjusted={self.opposite_actor.is_adjusted_by_nbs}"
+            )
+            raise base.ModelError(
                 msg,
             )
 
@@ -379,7 +390,7 @@ class EqualGainExchange(base.AbstractExchange):
     i: EqualGainExchangeActor
     j: EqualGainExchangeActor
 
-    def __init__(self, i, j, p, q, m, groups) -> None:
+    def __init__(self, i, j, p, q, m, groups) -> None:  # noqa: PLR0913
         self.i: EqualGainExchangeActor
         self.j: EqualGainExchangeActor
         super().__init__(i, j, p, q, m, groups)
@@ -440,7 +451,7 @@ class EqualGainExchange(base.AbstractExchange):
 
         self.is_valid = b1 and b2
 
-        if self.gain < 1e-10:
+        if self.gain < base.TOLERANCE:
             self.is_valid = False
 
         if self.is_valid:
@@ -455,13 +466,13 @@ class EqualGainExchange(base.AbstractExchange):
             return  # stop if its not valid
 
         if self.model.randomized_value is not None and self.model.randomized_value > 0.0:
-            u = random.uniform(0, 1)
-            v = random.uniform(0, 1)
-            z = decimal.Decimal(random.uniform(0, 1))
+            u = random.uniform(0, 1)  # noqa: S311
+            v = random.uniform(0, 1)  # noqa: S311
+            z = decimal.Decimal(random.uniform(0, 1))  # noqa: S311
 
             self.calculate_maximum_utility()
 
-            if u < 0.5:
+            if u < EVEN_ODDS:
                 self.i.randomized_gain(u, v, z)
             else:
                 self.j.randomized_gain(u, v, z)
@@ -527,7 +538,7 @@ class EqualGainExchange(base.AbstractExchange):
 
         actor.eu_max = eu_max
 
-    def csv_row(self, head: bool = False):
+    def csv_row(self, *, head: bool = False):
         if head:
             return [
                 # the actors
@@ -584,8 +595,8 @@ class EqualGainExchange(base.AbstractExchange):
         eu_i = calculations.expected_utility(self.i, delta_nbs_i, delta_nbs_j)
         eu_j = calculations.expected_utility(self.j, delta_nbs_j, delta_nbs_i)
 
-        check_i = abs(eu_i - exchange.i.eu) < 1e-10
-        check_j = abs(eu_j - exchange.j.eu) < 1e-10
+        check_i = abs(eu_i - exchange.i.eu) < base.TOLERANCE
+        check_j = abs(eu_j - exchange.j.eu) < base.TOLERANCE
 
         return [
             # the actors
@@ -670,29 +681,28 @@ class EqualGainModel(base.AbstractModel):
 
         realize = self.exchanges.pop(0)
 
-        if len(self.exchanges) > 0:
-            # in some cases the exchanges have an equal gain, choice randomly between them
-            if EqualGainModel.ALLOW_RANDOM:
-                next_exchange = self.exchanges[0]
+        # in some cases the exchanges have an equal gain, choice randomly between them
+        if len(self.exchanges) > 0 and EqualGainModel.ALLOW_RANDOM:
+            next_exchange = self.exchanges[0]
 
-                if abs(realize.gain - next_exchange.gain) < 1e-20:
-                    self.tie_count += 1
+            if abs(realize.gain - next_exchange.gain) < TIE_TOLERANCE:
+                self.tie_count += 1
 
-                    if random.random() >= 0.5:
-                        self.exchanges.append(realize)
-                        realize = self.exchanges.pop(0)
-                    else:
-                        self.exchanges.append(next_exchange)
+                if random.random() >= EVEN_ODDS:  # noqa: S311
+                    self.exchanges.append(realize)
+                    realize = self.exchanges.pop(0)
+                else:
+                    self.exchanges.append(next_exchange)
 
         return realize
 
     @staticmethod
-    def new_exchange_factory(i, j, p, q, model, groups) -> EqualGainExchange:
+    def new_exchange_factory(i, j, p, q, model, groups) -> EqualGainExchange:  # noqa: PLR0913
         return EqualGainExchange(i, j, p, q, model, groups)
 
 
 def zero_on_exception(a: Decimal, b: Decimal):
     try:
         return a / b
-    except:
+    except:  # noqa: E722
         return 0

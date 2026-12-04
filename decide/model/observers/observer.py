@@ -41,7 +41,8 @@ class Observer:
         The actors are still on there starting position.
         Next event: after_loop
         :param iteration: int the current iteration number
-        :param repetition: int only used in the RandRate model, represents the current number of repetition.
+        :param repetition: int only used in the RandRate model, represents the current number of
+            repetition.
         """
 
     def after_loop(
@@ -50,8 +51,8 @@ class Observer:
         iteration: int,
         repetition: int,
     ) -> None:
-        """After all exchanges are executed. There are no potential exchanges left, but the model reference to actor
-        issues is still on there starting position.
+        """After all exchanges are executed. There are no potential exchanges left, but the model
+        reference to actor issues is still on there starting position.
         Next event: end_loop
         :param realized:
         :param iteration:
@@ -60,7 +61,8 @@ class Observer:
         """
 
     def end_loop(self, iteration: int, repetition: int) -> None:
-        """At the end of a loop with the final positions of the actors, but before the new_start_position()'s are calculated.
+        """At the end of a loop with the final positions of the actors, but before the
+        new_start_position()'s are calculated.
         The next event: before_loop.
         """
 
@@ -100,7 +102,9 @@ class Observer:
 
 
 class Observable(Observer):
-    """Even the Observable is and Observer, this gives us the possibility to call the right method with the correct params."""
+    """Even the Observable is and Observer, this gives us the possibility to call the right method
+    with the correct params.
+    """
 
     def __init__(self, model_ref: base.AbstractModel, output_directory: Path) -> None:
         self.__observers = []

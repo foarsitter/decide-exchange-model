@@ -24,7 +24,7 @@ class DoubleInput(QtWidgets.QLineEdit):
 
         self.setFixedWidth(75)
 
-    def setValue(self, value: Decimal) -> None:
+    def setValue(self, value: Decimal) -> None:  # noqa: N802
         if isinstance(value, Decimal):
             value = str(float(value.normalize()))
         if isinstance(value, int):
@@ -35,7 +35,7 @@ class DoubleInput(QtWidgets.QLineEdit):
         self.setText(value)
 
     @property
-    def valueChanged(self) -> pyqtBoundSignal:
+    def valueChanged(self) -> pyqtBoundSignal:  # noqa: N802
         return self.textChanged
 
 

@@ -8,22 +8,26 @@ from PyQt6.QtWidgets import QMessageBox
 
 from decide.qt import app
 
+logger = logging.getLogger(__name__)
+
 
 def open_file_natively(path) -> None:
     if sys.platform.startswith("darwin"):
-        subprocess.call(("open", path))
+        subprocess.call(("open", path))  # noqa: S603
     elif os.name == "nt":
-        os.startfile(path)
+        os.startfile(path)  # noqa: S606
     elif os.name == "posix":
-        subprocess.call(("xdg-open", path))
+        subprocess.call(("xdg-open", path))  # noqa: S603
 
 
-def exception_hook(exctype, ex, _traceback) -> None:
-    """Setting the system exception hook so the exception will be logged and the log file displayed."""
+def exception_hook(_exctype, ex, _traceback) -> None:
+    """Setting the system exception hook so the exception will be logged and the log file
+    displayed.
+    """
     tb_text = exception_to_string(ex)
-    logging.exception(tb_text)
+    logger.exception(tb_text)
 
-    from decide.qt.mainwindow.errordialog import ErrorDialog
+    from decide.qt.mainwindow.errordialog import ErrorDialog  # noqa: PLC0415
 
     error_dialog = ErrorDialog(tb_text, parent=app)
     sys.exit(error_dialog.exec())

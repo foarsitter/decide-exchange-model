@@ -5,12 +5,12 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("MPLBACKEND", "Agg")
 
-import pytest  # noqa: E402
+import pytest
 
-from decide import input_folder  # noqa: E402
-from decide.data.modelfactory import ModelFactory  # noqa: E402
-from decide.data.reader import InputDataFile  # noqa: E402
-from decide.model.equalgain import EqualGainModel  # noqa: E402
+from decide import input_folder
+from decide.data.modelfactory import ModelFactory
+from decide.data.reader import InputDataFile
+from decide.model.equalgain import EqualGainModel
 
 
 @pytest.fixture

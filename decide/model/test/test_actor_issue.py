@@ -4,7 +4,7 @@ from decide.model import base
 
 
 class TestActorIssue(TestCase):
-    def test_determinePosition(self) -> None:
+    def test_determine_position(self) -> None:
         position = 50
         salience = 0.25
         power = 0.10
@@ -12,7 +12,7 @@ class TestActorIssue(TestCase):
         actor = base.Actor("Test")
         issue = base.Issue("Test")
 
-        actorIssue = base.ActorIssue(
+        actor_issue = base.ActorIssue(
             actor=actor,
             issue=issue,
             position=position,
@@ -20,8 +20,8 @@ class TestActorIssue(TestCase):
             salience=salience,
         )
 
-        assert actorIssue.power == power
-        assert actorIssue.salience == salience
-        assert actorIssue.position == position
+        assert actor_issue.power == power
+        assert actor_issue.salience == salience
+        assert actor_issue.position == position
 
-        assert actorIssue.is_left_to_nbs(51), position
+        assert actor_issue.is_left_to_nbs(51), position

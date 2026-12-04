@@ -1,5 +1,7 @@
 from unittest import TestCase
 
+import pytest
+
 from decide.model.base import Issue
 
 
@@ -15,15 +17,15 @@ class TestIssue(TestCase):
         y = Issue(name="test", lower=0, upper=60)
 
         assert y.step_size == 100 / 60
-        self.assertAlmostEqual(y.de_normalize(50), 30, delta=0.00001)
+        assert y.de_normalize(50) == pytest.approx(30, abs=0.00001)
 
         # case with a negative delta
         z = Issue(name="test", lower=0, upper=-60)
 
         assert z.step_size == 100 / -60
-        self.assertAlmostEqual(z.de_normalize(50), -30, delta=1e-10)
-        self.assertAlmostEqual(z.de_normalize(0), 0, delta=1e-10)
-        self.assertAlmostEqual(z.de_normalize(100), -60, delta=1e-10)
+        assert z.de_normalize(50) == pytest.approx(-30, abs=1e-10)
+        assert z.de_normalize(0) == pytest.approx(0, abs=1e-10)
+        assert z.de_normalize(100) == pytest.approx(-60, abs=1e-10)
 
         # case with a different starting position
 

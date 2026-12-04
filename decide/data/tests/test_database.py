@@ -1,3 +1,5 @@
+import pytest
+
 from decide.data import database as db
 
 
@@ -27,7 +29,8 @@ def test_eq() -> None:
     assert store[1] == iteration
 
 
-def test_database(sqlite_db) -> None:
+@pytest.mark.usefixtures("sqlite_db")
+def test_database() -> None:
     created = db.DataSet.create(name="test123")
 
     data_set = db.DataSet.get(name="test123")
