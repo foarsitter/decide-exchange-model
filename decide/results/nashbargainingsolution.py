@@ -2,7 +2,6 @@ import os
 from pathlib import Path
 from zipfile import Path
 
-import numpy as np
 import pandas as pd
 from click.types import Path
 from matplotlib.path import Path
@@ -16,7 +15,10 @@ from decide.results.helpers import list_to_sql_param
 
 
 def write_summary_result(
-    conn: DatabaseProxy, model_run_ids: list[int], output_directory: Path, ai_type="before"
+    conn: DatabaseProxy,
+    model_run_ids: list[int],
+    output_directory: Path,
+    ai_type="before",
 ) -> None:
     x_type = "preference" if ai_type == "before" else "voting"
 
@@ -54,7 +56,7 @@ def write_summary_result(
             index=["issue", "p"],
             columns=["round"],
             values=["mds"],
-            aggfunc="average",
+            aggfunc="mean",
         )
         table_avg.to_csv(output_directory / f"mds_average_{x_type}.csv")
     except Exception as e:
@@ -72,12 +74,12 @@ def write_summary_result(
     except Exception as e:
         logger.exception(e)
 
-    sql_2 = f"""SELECT issue.name, issue.id
+    sql_2 = f"""SELECT issue.name, issue.id, issue.lower, issue.upper
 FROM issue
 INNER JOIN dataset d on issue.data_set_id = d.id
 INNER JOIN modelrun m on d.id = m.data_set_id
 WHERE m.id IN ({list_to_sql_param(model_run_ids)})
-GROUP BY issue.name, issue.id
+GROUP BY issue.name, issue.id, issue.lower, issue.upper
 ORDER BY issue.name"""
 
     cursor = conn.execute_sql(sql=sql_2, params=[])
@@ -85,7 +87,11 @@ ORDER BY issue.name"""
 
     # %%
 
-    for name, issue_id in issues:
+    for name, issue_id, lower, upper in issues:
+        lower = float(lower)
+        upper = float(upper)
+        delta = upper - lower
+
         df = pd.read_sql(
             f"""SELECT a.p                         as p,
        a.issue                     as issue,
@@ -124,12 +130,16 @@ FROM (SELECT sum(ai.position * ai.power * ai.salience) AS numerator,
                 index=["round"],
                 columns=["p"],
                 values=["mds"],
-                numeric_only=True,
             )
+            # the positions are stored normalized (0-100), show them on the scale of the issue
+            table = table * delta / 100 + lower
+
             plt = table.plot()
 
             plt.set_title(name)
-            plt.set_ylim(0, 110)
+
+            if delta > 0:
+                plt.set_ylim(lower, upper + delta * 0.1)
 
             lgd = plt.legend(bbox_to_anchor=(1.05, 1), loc=2, borderaxespad=0.0)
 

@@ -321,6 +321,8 @@ class DecideMainWindow(QtWidgets.QMainWindow):
                 self.settings.run_name,
                 "--issues",
                 ";".join(self.settings.selected_issues),
+                "--actors",
+                ";".join(self.settings.selected_actors),
             ]
         ]
 

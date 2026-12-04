@@ -1,4 +1,6 @@
 import csv
+import math
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -35,13 +37,43 @@ def append_nbs(data):
     return [x / denominator for x in power_salience_positions]
 
 
+def issue_bounds(plot_name: str) -> tuple[float, float]:
+    """The lower and upper bound of the issue, taken from the csv heading 'name [lower - upper]'.
+
+    The positions in the csv files are de-normalized, so the chart needs the scale of the issue.
+    """
+    match = re.search(r"\[(-?[\d.]+) - (-?[\d.]+)\]\s*$", plot_name)
+
+    if match is None:
+        return 0, 100
+
+    return float(match.group(1)), float(match.group(2))
+
+
+def add_legend(fig, handles: dict, max_columns: int = 6) -> None:
+    """Place the legend below the panels, with as many columns as fit in the width of the figure."""
+    for n_columns in range(min(max_columns, len(handles)), 0, -1):
+        legend = fig.legend(
+            handles.values(),
+            handles.keys(),
+            loc="outside lower center",
+            ncol=n_columns,
+            fontsize="large",
+        )
+
+        fig.canvas.draw()
+
+        if n_columns == 1 or legend.get_window_extent().width <= fig.bbox.width:
+            return
+
+        legend.remove()
+
+
 def graph_builder(file_path: str, p: str):
     path = Path(file_path)
 
     csv_path = path / "csv"
     chart_path = path / "charts" / "modified"
-
-    # chart_path_2 = Path("/home/jelmert/Downloads/kopenhagen (1)/kopenhagen/modified")
 
     if not chart_path.exists():
         chart_path.mkdir()
@@ -51,70 +83,80 @@ def graph_builder(file_path: str, p: str):
     marker_styles = ["o", "s", "^", "x", "d", "p", "*"]
     colors = plt.cm.gray(np.linspace(0.2, 0.8, n_series))  # Grayscale colors
 
-    fig, axes = plt.subplots(2, 2, figsize=(11, 11))  # 2 rows, 2 columns
+    files = sorted(csv_path.glob("*.csv"))
 
-    layers = {0: [0, 0], 1: [0, 1], 2: [1, 0], 3: [1, 1]}
+    if not files:
+        return
 
-    unique_labels = ["MDS"]
+    # one panel for each issue
+    n_cols = min(2, len(files))
+    n_rows = math.ceil(len(files) / n_cols)
 
-    for index, file in enumerate(csv_path.glob("*.csv")):
+    fig, axes = plt.subplots(
+        n_rows,
+        n_cols,
+        figsize=(5.5 * n_cols, 2.75 * n_rows),
+        squeeze=False,
+        layout="constrained",  # keeps the titles, tick labels and legend from overlapping
+    )
+    axes = axes.flatten()
+
+    # hide the panels which are left over when the grid is not completely filled
+    for unused in axes[len(files) :]:
+        unused.set_visible(False)
+
+    handles = {}
+
+    for index, file in enumerate(files):
         with file.open() as csv_file:
             reader = csv.reader(csv_file, delimiter=";", quotechar="'")
 
             plot_name = next(reader)[0]
 
-            subplot: Axes = axes[layers[index][0], layers[index][1]]
-            subplot.set_ylim(0, 100)
+            subplot: Axes = axes[index]
+            lower, upper = issue_bounds(plot_name)
+
+            if lower < upper:
+                subplot.set_ylim(lower, upper)
             subplot.set_xlim(0, 9)
 
             chart_area = get_chart_area_from_csv(
-                "AVG Preference development MDS and all actors", reader
+                "AVG Preference development MDS and all actors",
+                reader,
             )
 
             nbs = append_nbs(chart_area)
 
-            subplot.plot(nbs, linestyle="-", label="MDS", color="black")
+            (line,) = subplot.plot(nbs, linestyle="-", label="MDS", color="black")
+            handles.setdefault("MDS", line)
 
             subplot.set_title(plot_name)
 
             for lindex, row in enumerate(chart_area):
                 label = row[0]
 
-                if label not in unique_labels:
-                    unique_labels.append(label)
-
-                subplot.plot(
+                (line,) = subplot.plot(
                     [float(x) for x in row[3:]],
                     label=label,
                     color=colors[lindex],
-                    linestyle=line_styles[
-                        lindex % len(line_styles)
-                    ],  # Cycle through line styles
-                    marker=marker_styles[
-                        lindex % len(marker_styles)
-                    ],  # Cycle through markers
+                    linestyle=line_styles[lindex % len(line_styles)],  # Cycle through line styles
+                    marker=marker_styles[lindex % len(marker_styles)],  # Cycle through markers
                 )
+                handles.setdefault(label, line)
 
             x = chart_path / file.name
 
-    fig.legend(
-        unique_labels,
-        loc="lower center",
-        ncol=6,  # Stacked vertically
-        bbox_to_anchor=(0.5, 0.005),
-        # ncol=1,
-        # bbox_to_anchor=(0.5, -0.05),
-        fontsize="large",
-    )
-    plt.savefig(
-        str(x).replace(".csv", "grouped.png"),
-        # bbox_extra_artists=(lgd,),
-        bbox_inches="tight",
-        dpi=300,
-    )
-    plt.tight_layout(rect=[0, 0.1, 1, 1])
+    add_legend(fig, handles)
+
+    # a bitmap and vector images of the same chart
+    for extension in ("png", "svg", "pdf"):
+        fig.savefig(
+            str(chart_path / f"summary.{extension}"),
+            bbox_inches="tight",
+            dpi=300,
+        )
     plt.show()
-    plt.clf()
+    plt.close(fig)
 
 
 def get_chart_area_from_csv(begin: str, reader: csv.reader):
@@ -142,8 +184,9 @@ if __name__ == "__main__":
         graph_builder(
             # f"/home/jelmert/Downloads/kopenhagen/kopenhagen/{p}/issues/summary",
             # f"/home/jelmert/Downloads/Alternative power files artikel/Alternative power files artikel/CoP21_2Oct2015_A_only allfin alt power/{p}/issues/summary",
-            f"/home/jelmert/PycharmProjects/decide-exchange-model/data/output/sample_data/minderheid/{p}/issues/summary",
-
-
+            #
+            # f"/home/jelmert/Downloads/linknaarprogrammadataenpresentaties/rechts/{p}/issues/summary",
+            f"/home/jelmert/Downloads/linknaarprogrammadataenpresentaties/breed/{p}/issues/summary",
+            # f"/home/jelmert/Downloads/linknaarprogrammadataenpresentaties/links/{p}/issues/summary",
             p,
         )
