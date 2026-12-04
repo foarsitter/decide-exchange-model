@@ -116,23 +116,22 @@ def issues_param(args: str) -> list[str]:
     return issues
 
 
-def p_values_param(p: list[str] | None, start: str, step: str, stop: str) -> list[float]:
-    p_values = []
+def p_values_param(p: list[str] | None, start: str, step: str, stop: str) -> list[str]:
+    """Explicit ``--p`` values win over the ``--start``/``--step``/``--stop`` range.
 
-    if start and step and stop:
-        p_values = [
-            str(round(p, 2))
-            for p in float_range(
-                start=float(start),
-                step=float(step),
-                stop=float(stop),
-            )
-        ]
+    The range options always have a value (their defaults), so they can only be the fallback.
+    """
+    if p:
+        return list(p)
 
-    elif p:
-        p_values += p
-
-    return p_values
+    return [
+        str(round(value, 2))
+        for value in float_range(
+            start=float(start),
+            step=float(step),
+            stop=float(stop),
+        )
+    ]
 
 
 app = typer.Typer()
@@ -187,8 +186,6 @@ def main(  # noqa: PLR0913
         typer.Option("--database", help="The SQLite database"),
     ] = None,
 ) -> None:
-    if p is None:
-        p = []
     p_values = p_values_param(p, start, step, stop)
 
     data_file = InputDataFile.open(input_file)

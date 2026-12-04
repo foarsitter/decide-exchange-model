@@ -2,12 +2,6 @@
 
 Found on 2026-12-04 while extracting the math layer into `decide/mathlib/` (see [architecture.md](architecture.md)). None of these were introduced by that change, unless stated otherwise, and none are fixed yet.
 
-## `--p` is ignored by the CLI
-
-`p_values_param` in `decide/cli.py` takes the `--start`/`--step`/`--stop` branch whenever all three are non-empty strings. Their defaults are `"0.0"`, `"0.00"` and `"0.00"`, which are all truthy, so `--p` values are never used unless the range options are explicitly emptied.
-
-`test_app` passes `--p 0.00 --p 1.00` but only a single run with p = 0 happens. The multi-run summary code in `SQLiteObserver.after_model` is therefore not exercised by the test.
-
 ## The Random Rate model looks broken
 
 `decide/model/randomrate.py` reads `actor_name`, `c`, `s`, `s_demand` and `x_demand` from exchange actors. `AbstractExchangeActor` in `decide/model/base.py` has none of these attributes; it exposes `actor`, `supply` and `demand` instead.
