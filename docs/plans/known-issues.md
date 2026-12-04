@@ -21,11 +21,6 @@ AttributeError("'average' is not a valid function for 'DataFrameGroupBy' object"
 
 They are caught and logged, so the run continues and exits with code 0, but the affected summary files are not written. The pinned version is `pandas==2.3.3`.
 
-## The test suite leaves files behind
-
-- A full run recreates an untracked `data/input/downloads/` directory containing `copenhagen.csv`. Either add it to `.gitignore` or have the test that downloads it write to a temporary directory.
-- `uv run` rewrites `uv.lock`: the lockfile is behind `pyproject.toml` (at least `coverage`, 7.11.3 versus 7.12.0), so any `uv run` re-locks and leaves a modified `uv.lock`.
-
 ## Open decisions from the math-layer change
 
 - **Weights are floats.** `AbstractModel.SALIENCE_WEIGHT = 0.4` and `FIXED_WEIGHT = 0.1` are converted with `Decimal(0.4)`, which carries the binary rounding error of the float into every new start position. Changing them to `Decimal("0.4")` and `Decimal("0.1")` is more correct but changes model output in the last digits.
