@@ -1,0 +1,119 @@
+name: installers
+
+# Builds the Windows, macOS and Linux installers of the GUI, see packaging/.
+#
+# - Run it by hand (Actions > installers > Run workflow) to get the installers as workflow
+#   artifacts, for testing.
+# - The release workflow calls it with the new tag, the installers are then attached to the
+#   GitHub release of that tag.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag of the GitHub release to attach the installers to.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An old Ubuntu, the AppImage runs on every distribution with the same or a newer glibc.
+          - { name: Linux, os: ubuntu-22.04, bundle: dist/decide }
+          - { name: Windows, os: windows-latest, bundle: dist/decide }
+          - { name: macOS Apple Silicon, os: macos-latest, bundle: dist/Decide.app/Contents/MacOS }
+          - { name: macOS Intel, os: macos-15-intel, bundle: dist/Decide.app/Contents/MacOS }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      # PyInstaller copies the system libraries Qt needs into the bundle, so they must be present.
+      - uses: tlambert03/setup-qt-libs@v1
+        if: runner.os == 'Linux'
+
+      - name: Install dependencies
+        run: uv sync --no-dev --group packaging
+
+      - name: Read the version
+        id: version
+        run: |
+          echo "version=$(uv run --no-sync python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")" >> "$GITHUB_OUTPUT"
+
+      - name: Build with PyInstaller
+        run: uv run --no-sync pyinstaller --noconfirm packaging/decide.spec
+
+      - name: Smoke test
+        run: uv run --no-sync python packaging/smoke_test.py "${{ matrix.bundle }}"
+
+      # Code signing is not set up, the installers are unsigned. To add it:
+      # - Windows: sign dist/decide/*.exe before this step and the setup .exe after it.
+      # - macOS: sign Decide.app with a Developer ID before build-dmg.sh, notarize the .dmg after.
+
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.version.outputs.version }}" packaging\windows\decide.iss
+
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: packaging/macos/build-dmg.sh "${{ steps.version.outputs.version }}"
+
+      - name: Linux AppImage
+        if: runner.os == 'Linux'
+        env:
+          # The runner has no FUSE, which an AppImage (appimagetool is one itself) normally needs.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+        run: |
+          curl --fail --location --silent --output "$APPIMAGETOOL" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$APPIMAGETOOL"
+          packaging/linux/build-appimage.sh "${{ steps.version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: |
+            dist/*-setup.exe
+            dist/*.dmg
+            dist/*.AppImage
+          if-no-files-found: error
+
+  publish:
+    name: Attach to the release
+    needs: build
+    if: inputs.tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          pattern: installer-*
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: installers/*
+          generate_release_notes: true

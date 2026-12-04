@@ -11,6 +11,8 @@ jobs:
     permissions:
       contents: write  # for pushing tags
       id-token: write  # for trusted publishing
+    outputs:
+      tag: ${{ steps.check-version.outputs.tag }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v5
@@ -57,3 +59,14 @@ jobs:
         with:
           verbose: true
           repository-url: https://test.pypi.org/legacy/
+
+  installers:
+    name: installers
+    needs: release
+    # Only for a real release, not for the developmental builds on TestPyPI.
+    if: needs.release.outputs.tag
+    permissions:
+      contents: write  # for attaching the installers to the GitHub release
+    uses: ./.github/workflows/installers.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}

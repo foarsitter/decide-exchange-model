@@ -20,6 +20,7 @@ dependencies = [
   "numpy==2.3.5",
   "pandas==2.3.3",
   "peewee==3.18.3",
+  "platformdirs==4.14.9",
   "pydantic==2.14.4",
   "pyqt6==6.10",
   "requests",
@@ -42,9 +43,19 @@ dev = [
   "ruff==0.14.7",
   "toml==0.10.2",
 ]
+packaging = [
+  "pyinstaller==6.22.3",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = [ "decide" ]
+
+# Ship the example input files inside the package, see `decide.input_folder`.
+[tool.hatch.build.targets.wheel.force-include]
+"data/input/cop21.csv" = "decide/examples/cop21.csv"
+"data/input/copenhagen_with_errors.csv" = "decide/examples/copenhagen_with_errors.csv"
+"data/input/NL_verkiezingen_2017.txt" = "decide/examples/NL_verkiezingen_2017.txt"
+"data/input/sample_data.txt" = "decide/examples/sample_data.txt"
 
 [tool.ruff]
 target-version = "py313"
@@ -109,6 +120,8 @@ lint.ignore = [ "ANN", "D" ]
 lint.per-file-ignores."**/conftest.py" = [ "PLR2004", "S101", "SLF001" ]
 lint.per-file-ignores."**/test/**" = [ "PLR0124", "PLR2004", "S101", "SLF001" ]
 lint.per-file-ignores."**/tests/**" = [ "PLR0124", "PLR2004", "S101", "SLF001" ]
+# Stand-alone build scripts.
+lint.per-file-ignores."packaging/**" = [ "INP001", "S603", "T201" ]
 
 # Allow fix for all enabled rules (when `--fix`) is provided.
 lint.fixable = [ "ALL" ]

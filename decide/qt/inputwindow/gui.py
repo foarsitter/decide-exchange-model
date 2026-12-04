@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QTabWidget
 from PyQt6.QtWidgets import QVBoxLayout
 from PyQt6.QtWidgets import QWidget
 
-from decide import input_folder
+from decide import downloads_folder
 from decide import log_filename
 from decide.data.reader import InputDataFile
 from decide.qt.inputwindow import signals
@@ -127,14 +127,12 @@ class InputWindow(QMainWindow):
 
             file_path = file_path.split("/")[-1]
 
-            download_dir = input_folder / "downloads"
+            downloads_folder.mkdir(parents=True, exist_ok=True)
 
-            download_dir.mkdir(parents=True, exist_ok=True)
-
-            with (download_dir / file_path).open("wb") as file:
+            with (downloads_folder / file_path).open("wb") as file:
                 file.write(response.content)
 
-        input_file = input_folder / "downloads" / file_path
+        input_file = downloads_folder / file_path
 
         if input_file.exists():
             self.load(input_file)

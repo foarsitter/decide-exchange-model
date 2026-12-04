@@ -1,36 +1,63 @@
 # Installation
-The recommend way for un-experienced Python users is to use Anaconda for downloading and installation. For more experienced users there is a PyPi packages available.
 
-## Anaconda 
-[![Anaconda-Server Badge](https://anaconda.org/jelmert/decide-exchange-model/badges/installer/conda.svg)](https://conda.anaconda.org/jelmert)
+## Installers
 
-Installation tutorial of ASONAM 2018 [Installation instructions Decide exchange model](http://stokman.org/artikel/2018%20Augustus%20Installation%20instructions%20Decide%20exchange%20model.pdf)
+Download the installer for your system from the [latest release](https://github.com/foarsitter/decide-exchange-model/releases/latest). Nothing else has to be installed, Python is included.
 
-Anaconda is a platform for managing your environment through a nice graphical interface. It makes the process of software distribution a lot easier.   
+| System | File |
+|---|---|
+| Windows | `Decide-<version>-win64-setup.exe` |
+| macOS, Apple Silicon (M1 and newer) | `Decide-<version>-macos-arm64.dmg` |
+| macOS, Intel | `Decide-<version>-macos-x86_64.dmg` |
+| Linux | `Decide-<version>-x86_64.AppImage` |
 
-- First, download and install Anaconda: https://docs.anaconda.com/anaconda/
-- Then open the Anaconda navigator https://docs.anaconda.com/anaconda/user-guide/getting-started#open-navigator
-- Add ```decide``` and ```conda-forge``` to your channels. An explanation to manage your channels through the anaconda-navigator can be found here: https://conda.io/docs/user-guide/tutorials/build-apps.html#configuring-navigator
-     
-    The urls for the channels are
+The installers are not code signed, so Windows and macOS show a warning the first time.
 
-    ```bash
-    https://anaconda.org/jelmert
-    https://anaconda.org/conda-forge
-    ```
+### Windows
 
-The 'decide-exchange-model' is now available for installation on your Home screen of the Anaconda Navigator and can be launched.
+Run the setup file. When "Windows protected your PC" appears, click **More info** and then **Run anyway**. Decide is installed for your user account only, administrator rights are not needed. Start it from the Start menu.
 
-### Update through the Anaconda navigator
+### macOS
 
-- Go to 'environments', and click the ```update packages```
-- After completion, go back to the home screen
-- The version information is now blue with an upward arrow if there is an update available. 
-- Click the ```cog``` icon at the top right of the tile and click `update`
+Open the `.dmg` and drag Decide onto the Applications folder. The first time you open Decide, macOS refuses to start it. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to the message about Decide.
 
-## PyPi
-There is also an package available on pypi.org: https://pypi.org/project/decide-exchange-model/
+### Linux
+
+Make the file executable and run it:
+
+```bash
+chmod +x Decide-*-x86_64.AppImage
+./Decide-*-x86_64.AppImage
+```
+
+### Where Decide keeps its files
+
+| | Settings and downloaded examples | Log file |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\decide` | `%LOCALAPPDATA%\decide\Logs` |
+| macOS | `~/Library/Application Support/decide` | `~/Library/Logs/decide` |
+| Linux | `~/.local/share/decide` | `~/.local/state/decide/log` |
+
+## PyPI
+
+For Python users there is a package on pypi.org: https://pypi.org/project/decide-exchange-model/. It needs Python 3.13.
+
 ```
 pip install decide-exchange-model
 ```
-After installation ```decide-gui``` and `decide-cli` are available on your path. Type `decide-cli --help` for instructions for usage of the commandline tool. 
+
+After installation `decide-gui` and `decide-cli` are available on your path. Type `decide-cli --help` for instructions for usage of the commandline tool.
+
+## Building the installers
+
+The installers are built by the `installers` workflow on GitHub Actions for every release. It can also be started by hand from the Actions tab, the installers are then available as artifacts of the workflow run.
+
+To build locally, for the system you are working on:
+
+```bash
+uv sync --group packaging
+uv run pyinstaller --noconfirm packaging/decide.spec
+uv run python packaging/smoke_test.py dist/decide
+```
+
+This gives `dist/decide/` with the `decide-gui` and `decide-cli` executables. The scripts in `packaging/` wrap that directory in the installer for each system.

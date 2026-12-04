@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6 import QtCore
 from PyQt6 import QtWidgets
 
-from decide import decide_base_path
+from decide import settings_filename
 from decide.cli import float_range
 
 
@@ -109,7 +109,7 @@ class ProgramSettings(QtCore.QObject):
 
     changed = QtCore.pyqtSignal()
 
-    settings_file: Path = decide_base_path / "decide-settings.xml"
+    settings_file: Path = settings_filename
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -154,7 +154,7 @@ class ProgramSettings(QtCore.QObject):
         )
 
     def settings_file_path(self) -> Path:
-        return decide_base_path / self.settings_file
+        return self.settings_file
 
     def save(self) -> None:
         if self.settings_type == "xml":

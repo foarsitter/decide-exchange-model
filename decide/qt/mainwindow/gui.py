@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -10,7 +11,6 @@ from PyQt6 import QtCore
 from PyQt6 import QtWidgets
 from PyQt6.QtCore import QProcess
 
-from decide import decide_base_path
 from decide import log_filename
 from decide.data.reader import InputDataFile
 from decide.qt import utils
@@ -299,10 +299,10 @@ class DecideMainWindow(QtWidgets.QMainWindow):
         self.process.readyReadStandardError.connect(self.handle_stderr)
         self.process.stateChanged.connect(self.handle_state)
         self.start_time = time.time()
-        args = [
+        program, program_args = utils.cli_command()
+        args = program_args + [
             str(x)
             for x in [
-                f"{decide_base_path}/cli.py",
                 "--input-file",
                 self.settings.input_filename,
                 "--repetitions",
@@ -326,10 +326,7 @@ class DecideMainWindow(QtWidgets.QMainWindow):
             ]
         ]
 
-        self.process.start(
-            "python",
-            args,
-        )
+        self.process.start(program, args)
 
     def update_progress(self, progress: int) -> None:
         self.progress_dialog.setValue(progress)
@@ -455,6 +452,12 @@ def update_settings_with_ui_values(settings: ProgramSettings, filename: Path) ->
 
 
 def main() -> None:
+    # A windowed program on Windows has no console, there stdout and stderr are None.
+    if sys.stdout is None:
+        sys.stdout = Path(os.devnull).open("w")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = Path(os.devnull).open("w")  # noqa: SIM115
+
     logging.basicConfig(stream=sys.stdout, level=logging.DEBUG)
 
     qtapp = QtWidgets.QApplication([])

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Decide
+Comment=Decide exchange model
+Exec=decide-gui
+Icon=decide
+Categories=Science;Education;
+Terminal=false
