@@ -4,6 +4,8 @@ from decimal import Decimal
 from itertools import combinations
 from typing import NoReturn
 
+from decide.model import calculations
+
 
 class Issue:
     def __init__(self, name, lower=None, upper=None) -> None:
@@ -283,8 +285,6 @@ class AbstractExchangeActor:
         """Calculate the new starting postion for the next round
         :return:
         """
-        from decide.model import calculations
-
         return calculations.new_start_position(
             salience=self.supply.salience,
             x=self.start_position,
@@ -309,8 +309,6 @@ class AbstractExchangeActor:
         actor_issues = self.actor_issues()
 
         updates = self.exchange.updates[self.supply.issue]
-
-        from . import calculations  # TODO should be global import
 
         return calculations.adjusted_nbs(
             actor_issues=actor_issues,
@@ -359,8 +357,6 @@ class AbstractExchangeActor:
         """Calculate if the outcome doesn't shifts over the original position of the demand actor of his first exchange.
         :return:
         """
-        from . import calculations
-
         self.nbs_0 = self.adjust_nbs(self.supply.position)
 
         self.nbs_1 = self.adjust_nbs(self.y)
@@ -846,8 +842,6 @@ class AbstractModel:
     eui = []
 
     def calc_nbs(self) -> None:
-        from . import calculations
-
         """
         Calculate the nash bargaining solution for all the issue
         """

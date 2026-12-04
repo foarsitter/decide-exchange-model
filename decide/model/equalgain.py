@@ -4,8 +4,19 @@ import random
 from decimal import Decimal
 from operator import attrgetter
 
+from decide.mathlib import exchange as exchange_math
 from decide.model import base
 from decide.model import calculations
+
+
+class UnequalGainError(Exception):
+    """The Equal Gain exchange did not end with the same utility gain for both actors."""
+
+    def __init__(self, eui, euj) -> None:
+        super().__init__(
+            f"Expected equal gain but found {eui} and {euj} results in {abs(eui - euj)}. "
+            "Adjust the threshold of is_gain_equal to a higher value and continue.",
+        )
 
 
 class EqualGainExchangeActor(base.AbstractExchangeActor):
@@ -67,7 +78,12 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
         )
 
         # supply exchange ratio for j, demand for i
-        exchange_ratio_p = (eui + exchange_ratio_q * self.supply.salience) / self.demand.salience
+        exchange_ratio_p = exchange_math.demand_ratio_for_utility(
+            eui,
+            exchange_ratio_q,
+            self.supply.salience,
+            self.demand.salience,
+        )
 
         eui_check = abs(
             calculations.expected_utility(self, exchange_ratio_q, exchange_ratio_p),
@@ -103,7 +119,12 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
             )
 
             exchange_ratio_q = abs(
-                (eui - exchange_ratio_p * self.demand.salience) / self.supply.salience,
+                exchange_math.supply_ratio_for_utility(
+                    eui,
+                    exchange_ratio_p,
+                    self.demand.salience,
+                    self.supply.salience,
+                ),
             )
 
             move_j = delta_x_j_supply
@@ -175,7 +196,12 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
                     )
 
                     exchange_ratio_q = abs(
-                        (eui - exchange_ratio_p * self.demand.salience) / self.supply.salience,
+                        exchange_math.supply_ratio_for_utility(
+                            eui,
+                            exchange_ratio_p,
+                            self.demand.salience,
+                            self.supply.salience,
+                        ),
                     )
 
                     move_i_b = calculations.reverse_move(
@@ -250,9 +276,12 @@ class EqualGainExchangeActor(base.AbstractExchangeActor):
                     self.model.nbs_denominators[self.supply.issue],
                 )
 
-                exchange_ratio_p = (
-                    eui + exchange_ratio_q * self.supply.salience
-                ) / self.demand.salience
+                exchange_ratio_p = exchange_math.demand_ratio_for_utility(
+                    eui,
+                    exchange_ratio_q,
+                    self.supply.salience,
+                    self.demand.salience,
+                )
 
                 move_j_b = calculations.reverse_move(
                     actor_issues=self.opposite_actor.actor_issues(),
@@ -399,10 +428,12 @@ class EqualGainExchange(base.AbstractExchange):
         euj = calculations.expected_utility(self.j, self.dp, self.dq)
 
         # since this is the Equal Gain model, the gains should be equal
-        if calculations.is_gain_equal(eui, euj):
-            self.gain = abs(eui)
-            self.i.eu = self.gain
-            self.j.eu = self.gain
+        if not calculations.is_gain_equal(eui, euj):
+            raise UnequalGainError(eui, euj)
+
+        self.gain = abs(eui)
+        self.i.eu = self.gain
+        self.j.eu = self.gain
 
         b1 = self.i.is_move_valid(self.i.move)
         b2 = self.j.is_move_valid(self.j.move)
@@ -482,19 +513,19 @@ class EqualGainExchange(base.AbstractExchange):
             gain = gain_actor_2_demand_issue
             loss = loss_actor_1_supply_issue
 
-        s = actor.supply.salience / (actor.supply.salience + actor.opposite_actor.demand.salience)
-
-        delta_2_u1 = loss / (s * actor.opposite_actor.demand.salience)
-        delta_2_u2 = gain / (s * actor.supply.salience)
+        eu_max, opposite_eu_max = exchange_math.maximum_utilities(
+            gain=gain,
+            loss=loss,
+            supply_salience=actor.supply.salience,
+            opposite_demand_salience=actor.opposite_actor.demand.salience,
+        )
 
         if overwrite_opposite_actor:
             actor.opposite_actor.eu_max = overwrite_opposite_actor
         else:
-            actor.opposite_actor.eu_max = (
-                s * actor.opposite_actor.demand.salience * delta_2_u2 - loss
-            )
+            actor.opposite_actor.eu_max = opposite_eu_max
 
-        actor.eu_max = gain - (s * actor.supply.salience * delta_2_u1)
+        actor.eu_max = eu_max
 
     def csv_row(self, head: bool = False):
         if head:
@@ -550,12 +581,8 @@ class EqualGainExchange(base.AbstractExchange):
         delta_nbs_i = abs(exchange.i.nbs_0 - exchange.i.nbs_1)
         delta_nbs_j = abs(exchange.j.nbs_0 - exchange.j.nbs_1)
 
-        eu_i = abs(
-            delta_nbs_i * exchange.i.supply.salience - delta_nbs_j * exchange.i.demand.salience,
-        )
-        eu_j = abs(
-            delta_nbs_j * exchange.j.supply.salience - delta_nbs_i * exchange.j.demand.salience,
-        )
+        eu_i = calculations.expected_utility(self.i, delta_nbs_i, delta_nbs_j)
+        eu_j = calculations.expected_utility(self.j, delta_nbs_j, delta_nbs_i)
 
         check_i = abs(eu_i - exchange.i.eu) < 1e-10
         check_j = abs(eu_j - exchange.j.eu) < 1e-10

@@ -128,12 +128,8 @@ class IssueDevelopment(observer.Observer):
 
         for issue in model.actor_issues:
             nbs = model.nbs[issue]
-            variance_sum = 0
 
             for actor_id, actor_issue in model.actor_issues[issue].items():
-                # only the sum part of the variance formula
-                variance_sum += (actor_issue.position - nbs) ** 2
-
                 # the distance of the actor adjusted by his salience
                 actor_loss = abs(actor_issue.position - nbs) * actor_issue.salience
 
@@ -147,7 +143,7 @@ class IssueDevelopment(observer.Observer):
                 self.preference_loss[issue][actor_id].append(actor_loss)
                 self.preference_loss_sum[issue][actor_id][iteration].append(actor_loss)
 
-            nbs_var = variance_sum / len(model.actor_issues[issue])
+            nbs_var = calculations.nbs_variance(model.actor_issues[issue], nbs)
 
             self._append_nbs_preferences(
                 issue=issue,
@@ -170,11 +166,8 @@ class IssueDevelopment(observer.Observer):
         """
         for issue in self.model_ref.actor_issues:
             nbs = self.model_ref.nbs[issue]
-            variance_sum = 0
 
             for actor_id, actor_issue in self.model_ref.actor_issues[issue].items():
-                variance_sum += (actor_issue.position - nbs) ** 2
-
                 # the distance of the actor adjusted by his salience
                 actor_loss = abs(actor_issue.position - nbs) * actor_issue.salience
 
@@ -190,7 +183,7 @@ class IssueDevelopment(observer.Observer):
 
                 self.voting_loss_sum[issue][actor_id][iteration].append(actor_loss)
 
-            nbs_var = variance_sum / len(self.model_ref.actor_issues[issue])
+            nbs_var = calculations.nbs_variance(self.model_ref.actor_issues[issue], nbs)
 
             self.voting_history[issue]["nbs"].append(nbs)
             self.voting_history_sum[issue]["nbs"][iteration].append(nbs)

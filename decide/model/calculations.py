@@ -1,175 +1,192 @@
-import copy
+"""Adapters between the domain objects and the scalar math in :mod:`decide.mathlib`.
+
+Every function here unpacks ``ActorIssue``/exchange-actor objects into scalars
+and delegates the arithmetic. New formulas belong in ``decide.mathlib``; this
+module must not import ``decide.model.base`` at runtime, so ``base`` can import
+it at module level.
+"""
+
+from __future__ import annotations
+
 import decimal
+from typing import TYPE_CHECKING
 
-from decide.model import base
+from decide.mathlib import exchange
+from decide.mathlib import nbs as nbs_math
+from decide.mathlib import stats
+
+if TYPE_CHECKING:
+    from decimal import Decimal
+
+    from decide.model import base
 
 
-def nash_bargaining_solution(actor_issues, denominator):
-    r"""Calculate the Nash bargaining solution.
+def nash_bargaining_solution(actor_issues, denominator) -> Decimal:
+    """Calculate the Nash bargaining solution.
 
-    This is calculate in the following way:
+    ``O_d = sum(C_id * S_id * X_id) / sum(C_id * S_id)``
 
-    :math:`O_d = \\frac{\\sum_{i=1}^n C_{id} S_{id} X_{id} }{\\sum_{i=1}^n C_{id} S_{id} }`
-
-    :param actor_issues: all the other actors on this issue
-    :param denominator: the pre-calculated (and cached) denominator: :math:`\\sum_{i=1}^n C_{id} S_{id}`
-    :return: Decimal
+    :param actor_issues: all the actors on this issue, keyed by actor
+    :param denominator: the pre-calculated (and cached) denominator, see ``calc_nbs_denominator``
+    :return: Decimal, zero when the denominator is zero
     """
-    if denominator == 0:
-        return 0
+    numerator = nbs_math.weighted_position_sum(
+        (v.position, v.salience, v.power) for v in actor_issues.values()
+    )
 
-    numerator = 0
-
-    for v in actor_issues.values():
-        numerator += v.position * v.salience * v.power
-
-    return numerator / denominator
+    return nbs_math.nash_bargaining_solution(numerator, denominator)
 
 
-def nbs_variance(actor_issues, nbs) -> float:
-    r"""Calculate the distance between the position of the actor and the current Nash bargaining solution.
+def nbs_variance(actor_issues, nbs) -> Decimal:
+    """Calculate the variance of the positions around the Nash bargaining solution.
 
-    :math:`O_var = \\frac{\\sum_{i=1}^n C_{id} S_{id} X_{id} }{\\sum_{i=1}^n C_{id} S_{id} }`
+    ``sum((X_id - O_d) ** 2) / n``
 
-    :param actor_issues: all the actors on this issue
+    :param actor_issues: all the actors on this issue, keyed by actor
     :param nbs: the current value of the Nash bargaining solution
     :return: the variance of positions
     """
-    t = 1 / len(actor_issues)
-
-    t2 = sum([(ai.position - nbs) ** 2 for ai in actor_issues])
-
-    return t * t2
+    return stats.variance_around((ai.position for ai in actor_issues.values()), nbs)
 
 
-def calc_nbs_denominator(actor_issues) -> int:
-    r"""Calculate the denominator for this issue.
+def calc_nbs_denominator(actor_issues) -> Decimal:
+    """Calculate the denominator for this issue.
 
-    :math:`\\sum_{i=1}^n C_{id} S_{id}`
+    ``sum(C_id * S_id)``
 
-    :param actor_issues: all the other actors on this issue
+    :param actor_issues: all the actors on this issue, keyed by actor
     :return: Decimal
     """
-    denominator = 0
-    for v in actor_issues.values():
-        denominator += v.salience * v.power
-
-    return denominator
+    return nbs_math.weight_sum((v.salience, v.power) for v in actor_issues.values())
 
 
-def adjusted_nbs(actor_issues, updates, actor, new_position, denominator):
-    """Adjust the list over actor_issues and calculates the new nash bargaining solution.
+# The same sum under the name the exchange-ratio functions use.
+sum_salience_power = calc_nbs_denominator
 
-    :param actor_issues: List[ActorIssue]
+
+def adjusted_nbs(actor_issues, updates, actor, new_position, denominator) -> Decimal:
+    """Calculate the Nash bargaining solution after some actors have moved.
+
+    :param actor_issues: all the actors on this issue, keyed by actor
     :param updates: dictionary with key (actor) and value (position)
-    :param actor: string, current actor
-    :param new_position: int, the new position
+    :param actor: the current actor
+    :param new_position: the new position of the current actor
     :param denominator: Decimal, the cached denominator
     :return: Decimal, the new nash bargaining solution
     """
-    copy_ai = {}
-
-    for v in actor_issues.values():
-        copy_ai[v.actor] = base.ActorIssue(
-            v.actor,
-            v.issue,
-            position=v.position,
-            power=v.power,
-            salience=v.salience,
-        )
+    positions = {v.actor: v.position for v in actor_issues.values()}
 
     for key, value in updates.items():
-        if key in copy_ai:  # TODO: this should not be possible
-            copy_ai[key].position = value
+        if key in positions:  # TODO: this should not be possible
+            positions[key] = value
 
-    copy_ai[actor].position = new_position
+    if actor not in positions:
+        raise KeyError(actor)
 
-    return nash_bargaining_solution(copy_ai, denominator)
+    positions[actor] = new_position
+
+    numerator = nbs_math.weighted_position_sum(
+        (positions[v.actor], v.salience, v.power) for v in actor_issues.values()
+    )
+
+    return nbs_math.nash_bargaining_solution(numerator, denominator)
 
 
-def adjusted_nbs_by_position(actor_issues, updates, actor, x_pos, new_nbs, denominator):
-    """Calculate the new position (delta) of the given actor when the MDS is adjusted
-    :param actor_issues:
-    :param updates:
-    :param actor:
-    :param x_pos:
-    :param new_nbs:
-    :param denominator:
-    :return:
+def adjusted_nbs_by_position(actor_issues, updates, actor, x_pos, new_nbs, denominator) -> Decimal:
+    """Calculate the shift the actor has to make for the outcome to become ``new_nbs``.
+
+    The result is relative to ``x_pos`` (a delta, not a position): the weighted
+    sum that is subtracted includes the actor itself at ``x_pos``.
+
+    :param actor_issues: all the actors on this issue, keyed by actor
+    :param updates: dictionary with key (actor) and value (position), applied after ``x_pos``
+    :param actor: the actor that moves
+    :param x_pos: the position the actor moves from
+    :param new_nbs: the outcome to reach
+    :param denominator: the cached denominator
+    :return: the signed shift
     """
-    copy_ai = copy.deepcopy(actor_issues)
+    positions = {key: value.position for key, value in actor_issues.items()}
 
-    # to be calculate:
-    copy_ai[actor].position = x_pos
+    if actor not in positions:
+        raise KeyError(actor)
+
+    positions[actor] = x_pos
 
     for key, value in updates.items():
-        copy_ai[key].position = value
+        if key not in positions:
+            raise KeyError(key)
 
-    nominator = 0
+        positions[key] = value
 
-    for key, value in copy_ai.items():
-        if key is not actor:
-            nominator += value.position * value.salience * value.power
+    weighted_sum = nbs_math.weighted_position_sum(
+        (positions[key], value.salience, value.power) for key, value in actor_issues.items()
+    )
 
-    left = (new_nbs * denominator) - nominator
-
-    return left / (copy_ai[actor].salience * copy_ai[actor].power)
-
-
-def reverse_move(actor_issues, actor: base.AbstractExchangeActor, exchange_ratio):
-    """The move/shift is unknown and calculated by this method.
-    It results the absolute delta/move.
-
-    exchange_ratio * SUM[c * s] /(c * s)
-
-    :param actor_issues:
-    :param actor:
-    :param exchange_ratio:
-    :return:
-    """
-    return (exchange_ratio * sum_salience_power(actor_issues)) / (
-        actor.supply.power * actor.supply.salience
+    return nbs_math.solve_position(
+        target_nbs=new_nbs,
+        denominator=denominator,
+        known_weighted_sum=weighted_sum,
+        salience=actor_issues[actor].salience,
+        power=actor_issues[actor].power,
     )
 
 
-def by_exchange_ratio(supply_actor: base.AbstractExchangeActor, supply_exchange_ratio):
-    """Calculate the position by exchange ratio
-    TODO: better function name
-    TODO: testing
+def reverse_move(actor_issues, actor: base.AbstractExchangeActor, exchange_ratio) -> Decimal:
+    """The move/shift is unknown and calculated by this method.
+    It results the absolute delta/move.
+
+    ``exchange_ratio * sum(c * s) / (c * s)``
+
+    :param actor_issues: all the actors on the supply issue, keyed by actor
+    :param actor: the exchange actor that moves on its supply issue
+    :param exchange_ratio: the exchange ratio to realise
+    :return: the move
+    """
+    return exchange.reverse_move(
+        exchange_ratio=exchange_ratio,
+        salience=actor.supply.salience,
+        power=actor.supply.power,
+        denominator=sum_salience_power(actor_issues),
+    )
+
+
+def by_exchange_ratio(supply_actor: base.AbstractExchangeActor, supply_exchange_ratio) -> Decimal:
+    """Calculate the exchange ratio on the demand issue from the one on the supply issue.
+
     :param supply_actor: ExchangeActor
     :param supply_exchange_ratio: Decimal
     :return: Decimal.
     """
     d_actor = supply_actor.opposite_actor
 
-    sip = supply_actor.demand.salience
-    sjp = d_actor.supply.salience
+    return exchange.counter_exchange_ratio(
+        supply_exchange_ratio=supply_exchange_ratio,
+        supplier_supply_salience=supply_actor.supply.salience,
+        demander_demand_salience=d_actor.demand.salience,
+        supplier_demand_salience=supply_actor.demand.salience,
+        demander_supply_salience=d_actor.supply.salience,
+    )
 
-    sj_supply = d_actor.demand.salience
-    si_supply = supply_actor.supply.salience
 
-    return ((si_supply + sj_supply) / (sip + sjp)) * supply_exchange_ratio
+def by_absolute_move(actor_issues, s_actor: base.AbstractExchangeActor) -> Decimal:
+    """Calculate the exchange ratio when the supply actor moves all the way to the demand position.
 
-
-def by_absolute_move(actor_issues, s_actor: base.AbstractExchangeActor):
-    """:param actor_issues:
-    :param s_actor:
-    :return:
+    :param actor_issues: all the actors on the supply issue, keyed by actor
+    :param s_actor: the exchange actor that moves on its supply issue
+    :return: the exchange ratio
     """
     d_actor = s_actor.opposite_actor
 
-    xip = d_actor.demand.position
-    xjp = s_actor.supply.position
-
-    sjp = s_actor.supply.salience
-    cjp = s_actor.supply.power
-
-    sum_sc = sum_salience_power(actor_issues)
-
-    return (abs(xip - xjp) * sjp * cjp) / sum_sc
+    return exchange.exchange_ratio(
+        delta_x=abs(d_actor.demand.position - s_actor.supply.position),
+        salience=s_actor.supply.salience,
+        power=s_actor.supply.power,
+        denominator=sum_salience_power(actor_issues),
+    )
 
 
-def exchange_ratio(delta_x, salience, power, denominator):
+def exchange_ratio(delta_x, salience, power, denominator) -> Decimal:
     """Calculate the exchange ratio.
 
     :param delta_x: the absolute distance between the old position and the new position
@@ -178,52 +195,43 @@ def exchange_ratio(delta_x, salience, power, denominator):
     :param denominator: sum(c*s) for all actors on this issue
     :return: the exchange ratio
     """
-    return (delta_x * salience * power) / denominator
+    return exchange.exchange_ratio(delta_x, salience, power, denominator)
 
 
-def sum_salience_power(actor_issues) -> int:
-    """Helper method to calculate the sum of the power * salience of all the ActorIssues
-    :param actor_issues:
-    :return:
+def expected_utility(actor, demand_exchange_ratio, supply_exchange_ratio) -> Decimal:
+    """Calculate the size of the utility change of an exchange actor.
+
+    The parameter names are historical and read the wrong way round: the first
+    ratio is the outcome shift on the issue the actor *supplies*, the second
+    the shift on the issue it *demands*.
+
+    :param actor: the exchange actor
+    :param demand_exchange_ratio: the shift on the actor's supply issue
+    :param supply_exchange_ratio: the shift on the actor's demand issue
+    :return: the absolute utility change
     """
-    return sum(actor.power * actor.salience for actor in actor_issues.values())
-
-
-def expected_utility(actor, demand_exchange_ratio, supply_exchange_ratio):
-    """:param actor:
-    :param demand_exchange_ratio:
-    :param supply_exchange_ratio:
-    :return:
-    """
-    return abs(
-        demand_exchange_ratio * actor.supply.salience
-        - supply_exchange_ratio * actor.demand.salience,
+    return exchange.expected_utility(
+        supply_issue_ratio=demand_exchange_ratio,
+        supply_salience=actor.supply.salience,
+        demand_issue_ratio=supply_exchange_ratio,
+        demand_salience=actor.demand.salience,
     )
 
 
 def is_gain_equal(eui, euj, threshold: float = 1e-20) -> bool:
     """:param eui: The utility gain of actor i
     :param euj: The utility gain of actor j
-    :param threshold: The threshold where the diff needs to be below
+    :param threshold: The largest difference that still counts as equal
     :return: True when the gains are (approximately) equal
     """
-    if abs(eui - euj) > threshold:
-        msg = (
-            f"Expected equal gain but found {eui} and {euj} results in {abs(eui - euj)}. "
-            "Adjust the above threshold to a higher value and continue."
-        )
-        raise Exception(
-            msg,
-        )
-
-    return True
+    return abs(eui - euj) <= threshold
 
 
 def actor_externalities(
     actor: base.Actor,
     model_ref: base.AbstractModel,
     realized: base.AbstractExchange,
-):
+) -> Decimal | int:
     """Calculate the externalities from an exchange.
 
     :param actor: current actor
@@ -231,78 +239,91 @@ def actor_externalities(
     :param realized: realized exchanges
     :return: the Decimal value of the externality
     """
-    if (
-        actor in model_ref.actor_issues[realized.j.supply.issue]
-        and actor in model_ref.actor_issues[realized.i.supply.issue]
-    ):
-        xp = model_ref.actor_issues[realized.j.supply.issue][actor].position
-        sp = model_ref.actor_issues[realized.j.supply.issue][actor].salience
+    actor_issues_p = model_ref.actor_issues[realized.j.supply.issue]
+    actor_issues_q = model_ref.actor_issues[realized.i.supply.issue]
 
-        xq = model_ref.actor_issues[realized.i.supply.issue][actor].position
-        sq = model_ref.actor_issues[realized.i.supply.issue][actor].salience
+    if actor in actor_issues_p and actor in actor_issues_q:
+        p = actor_issues_p[actor]
+        q = actor_issues_q[actor]
 
-        l0 = abs(realized.j.nbs_0 - xp)
-        l1 = abs(realized.j.nbs_1 - xp)
-        r0 = abs(realized.i.nbs_0 - xq)
-        r1 = abs(realized.i.nbs_1 - xq)
-
-        l = l0 - l1
-        r = r0 - r1
-        return l * sp + r * sq
+        return exchange.externality(
+            (realized.j.nbs_0, realized.j.nbs_1, p.position, p.salience),
+            (realized.i.nbs_0, realized.i.nbs_1, q.position, q.salience),
+        )
 
     return 0
 
 
-def position_by_nbs(actor_issues, exchange_actor, nbs, denominator):
-    """For the Random Rate implementation the position is need to be calculated where a MDS is given.
+def position_by_nbs(actor_issues, exchange_actor, nbs, denominator) -> Decimal:
+    """Calculate the position an actor has to take for the outcome to become ``nbs``.
 
-    :param actor_issues:
-    :param exchange_actor:
-    :param nbs:
-    :param denominator:
-    :return:
+    ``(nbs * sum(c * s) - sum_others(c * s * x)) / (c_i * s_i)``
+
+    Used by the Random Rate implementation.
+
+    :param actor_issues: all the actors on this issue, keyed by actor name
+    :param exchange_actor: the actor that moves
+    :param nbs: the outcome to reach
+    :param denominator: the cached denominator
+    :return: the absolute position
     """
-    # TODO: add the math formula to the docstring
+    others = nbs_math.weighted_position_sum(
+        (actor_issue.position, actor_issue.salience, actor_issue.power)
+        for actor_name, actor_issue in actor_issues.items()
+        if actor_name != exchange_actor.actor_name
+    )
 
-    sum_c_s_x = 0
-
-    for actor_name, actor_issue in actor_issues.items():
-        if actor_name != exchange_actor.actor_name:
-            sum_c_s_x += actor_issue.salience * actor_issue.power * actor_issue.position
-
-    return (nbs * denominator - sum_c_s_x) / (exchange_actor.c * exchange_actor.s)
-
-
-def average_and_variance(values: list) -> tuple[float, float] | tuple[int, int]:
-    count = len(values)
-
-    if count == 0:
-        return 0, 0
-
-    average = sum(values) / count
-
-    variance = sum([(x - average) ** 2 for x in values]) / count
-
-    return average, variance
+    return nbs_math.solve_position(
+        target_nbs=nbs,
+        denominator=denominator,
+        known_weighted_sum=others,
+        salience=exchange_actor.s,
+        power=exchange_actor.c,
+    )
 
 
-def exchange_ratio_by_expected_utility(delta_q, sq, sp, utility: int = 0):
-    """Calculates the exchange ratio by a gain of 0.
-    Used for the new model
-    :param utility: Always 0
-    :param delta_q:  Exchange Ratio
-    :param sq: Salience
-    :param sp: Salience
-    :return:
+def average_and_variance(values: list) -> tuple[Decimal, Decimal] | tuple[int, int]:
+    """Return the mean and the population variance of ``values``, or ``(0, 0)`` when empty."""
+    return stats.average_and_variance(values)
+
+
+def exchange_ratio_by_expected_utility(delta_q, sq, sp, utility=0) -> Decimal:
+    """Calculate the demand exchange ratio that gives the actor the requested utility.
+
+    :param delta_q: the supply exchange ratio
+    :param sq: salience on the supply issue
+    :param sp: salience on the demand issue
+    :param utility: the utility the actor should end up with
+    :return: the demand exchange ratio
     """
-    return (utility + (delta_q * sq)) / sp
+    return exchange.demand_ratio_for_utility(
+        utility=utility,
+        supply_exchange_ratio=delta_q,
+        supply_salience=sq,
+        demand_salience=sp,
+    )
 
 
-def new_start_position(salience, x, y, salience_weight: float = 0.4, fixed_weight: float = 0.1):
-    sw = decimal.Decimal(salience_weight)
-    fw = decimal.Decimal(fixed_weight)
-    swv = (1 - salience) * sw * y
-    fwv = fw * y
-    pv = (1 - (1 - salience) * sw - fw) * x
+def new_start_position(
+    salience,
+    x,
+    y,
+    salience_weight: float = 0.4,
+    fixed_weight: float = 0.1,
+) -> Decimal:
+    """Calculate the position an actor starts the next round with.
 
-    return swv + fwv + pv
+    :param salience: salience of the actor on the issue
+    :param x: the position before the round
+    :param y: the voting position
+    :param salience_weight: how strongly a low salience pulls the actor toward ``y``
+    :param fixed_weight: the pull toward ``y`` that every actor gets
+    :return: the new start position
+    """
+    return exchange.new_start_position(
+        salience=salience,
+        position=x,
+        voting_position=y,
+        salience_weight=decimal.Decimal(salience_weight),
+        fixed_weight=decimal.Decimal(fixed_weight),
+    )

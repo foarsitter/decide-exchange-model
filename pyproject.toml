@@ -113,5 +113,11 @@ lint.dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 lint.isort.force-single-line = true
 
+[tool.coverage]
+run.source = [ "decide" ]
+run.omit = [ "*/test/*", "*/tests/*", "*/conftest.py" ]
+report.show_missing = true
+report.skip_covered = true
+
 [tool.pyrefly]
 project-includes = [ "**/*.py*" ]
