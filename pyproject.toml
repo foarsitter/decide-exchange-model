@@ -34,7 +34,7 @@ packages = [ { include = "decide" } ]
 [dependency-groups]
 dev = [
   "coverage==7.12",
-  "pre-commit-uv==4.2",
+  "prek==0.6",
   "pyrefly==0.43.1",
   "pytest==9.0.1",
   "pytest-qt==4.5",
