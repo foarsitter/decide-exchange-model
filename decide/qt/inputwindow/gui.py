@@ -106,22 +106,22 @@ class InputWindow(QMainWindow):
         file_menu.addAction(open_action)
         file_menu.addAction(save_action)
 
-    def load_copenhagen(self) -> None:
-        self.load_input_file(
+    def load_copenhagen(self) -> Path | None:
+        return self.load_input_file(
             "https://raw.githubusercontent.com/foarsitter/decide-exchange-model/master/data/input/copenhagen.csv",
         )
 
-    def load_sample_data(self) -> None:
-        self.load_input_file(
+    def load_sample_data(self) -> Path | None:
+        return self.load_input_file(
             "https://raw.githubusercontent.com/foarsitter/decide-exchange-model/master/data/input/sample_data.txt",
         )
 
-    def load_cop21(self) -> None:
-        self.load_input_file(
+    def load_cop21(self) -> Path | None:
+        return self.load_input_file(
             "https://raw.githubusercontent.com/foarsitter/decide-exchange-model/master/data/input/cop21.csv",
         )
 
-    def load_input_file(self, file_path: str) -> None:
+    def load_input_file(self, file_path: str) -> Path | None:
         if file_path.startswith("http"):
             response = requests.get(file_path)  # noqa: S113
 
@@ -134,12 +134,13 @@ class InputWindow(QMainWindow):
             with (download_dir / file_path).open("wb") as file:
                 file.write(response.content)
 
-        file = input_folder / file_path
+        input_file = input_folder / "downloads" / file_path
 
-        if file.exists():
-            self.load(file)
-        else:
-            show_user_error(self, f"Cannot load {file}")
+        if input_file.exists():
+            self.load(input_file)
+            return input_file
+        show_user_error(self, f"Cannot load {file}")
+        return None
 
     def open_dialog(self) -> None:
         file_name, _ = QFileDialog.getOpenFileName(self, "Select input data")
