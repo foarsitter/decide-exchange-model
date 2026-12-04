@@ -43,8 +43,13 @@ dev = [
   "toml==0.10.2",
 ]
 
+[tool.hatch.build.targets.sdist]
+# twine in pypa/gh-action-pypi-publish does not accept Metadata-Version 2.5 yet
+core-metadata-version = "2.4"
+
 [tool.hatch.build.targets.wheel]
 packages = [ "decide" ]
+core-metadata-version = "2.4"
 
 [tool.ruff]
 target-version = "py313"
